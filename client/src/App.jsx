@@ -20,6 +20,7 @@ function App() {
   const [password, setPassword] = useState('')
   const [user, setUser] = useState(null)
   const [message, setMessage] = useState('')
+  const [recovery, setRecovery] = useState(false)
 
   const [requirement, setRequirement] = useState('')
   const [busy, setBusy] = useState(false)
@@ -32,8 +33,9 @@ function App() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null))
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null)
+      if (event === 'PASSWORD_RECOVERY') setRecovery(true)
     })
     return () => listener.subscription.unsubscribe()
   }, [])
@@ -46,6 +48,21 @@ function App() {
   async function signIn() {
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     setMessage(error ? error.message : 'Signed in.')
+  }
+
+  async function forgotPassword() {
+    if (!email) return setMessage('Enter your email first, then click Forgot password.')
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin,
+    })
+    setMessage(error ? error.message : 'Password reset link sent to your email.')
+  }
+
+  async function setNewPassword() {
+    const { error } = await supabase.auth.updateUser({ password })
+    if (error) return setMessage(error.message)
+    setRecovery(false)
+    setMessage('Password updated. You are signed in.')
   }
 
   async function signOut() {
@@ -210,6 +227,20 @@ function App() {
           <button className="google-btn" onClick={signInWithGoogle}>
             Continue with Google
           </button>
+          <button className="ghost" onClick={forgotPassword}>Forgot password?</button>
+          {message && <p className="msg">{message}</p>}
+        </section>
+      </main>
+    )
+  }
+
+  if (recovery) {
+    return (
+      <main className="page">
+        <section className="card">
+          <h1>Set a new password</h1>
+          <input type="password" placeholder="New password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <button onClick={setNewPassword}>Update password</button>
           {message && <p className="msg">{message}</p>}
         </section>
       </main>

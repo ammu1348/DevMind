@@ -117,6 +117,16 @@ function App() {
     URL.revokeObjectURL(url)
   }
 
+
+  async function signInWithGoogle() {
+    setMessage('')
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin },
+    })
+    if (error) setMessage(error.message)
+  }
+
   async function generate() {
     setBusy(true)
     setError('')
@@ -197,6 +207,9 @@ function App() {
             <button onClick={signIn}>Sign in</button>
             <button className="ghost" onClick={signUp}>Create account</button>
           </div>
+          <button className="google-btn" onClick={signInWithGoogle}>
+            Continue with Google
+          </button>
           {message && <p className="msg">{message}</p>}
         </section>
       </main>

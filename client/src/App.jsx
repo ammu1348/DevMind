@@ -1,0 +1,396 @@
+import { useEffect, useMemo, useState } from 'react'
+import { supabase } from './lib/supabase'
+import './App.css'
+
+const AGENT_ORDER = ['Planner', 'Coder', 'Tester', 'Fixer']
+
+function buildPreview(files) {
+  const byName = Object.fromEntries(files.map((f) => [f.name, f.content]))
+  let html = byName['index.html'] || ''
+  const css = byName['style.css'] || ''
+  const js = byName['script.js'] || ''
+
+  html = html.replace(/<link[^>]*style\.css[^>]*>/i, `<style>${css}</style>`)
+  html = html.replace(/<script[^>]*script\.js[^>]*><\/script>/i, `<script>${js}<\/script>`)
+  return html
+}
+
+function App() {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [user, setUser] = useState(null)
+  const [message, setMessage] = useState('')
+
+  const [requirement, setRequirement] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState('')
+  const [activeFile, setActiveFile] = useState('index.html')
+  const [tab, setTab] = useState('preview')
+  const [projects, setProjects] = useState([])
+  const [savedMessage, setSavedMessage] = useState('')
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null))
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null)
+    })
+    return () => listener.subscription.unsubscribe()
+  }, [])
+
+  async function signUp() {
+    const { error } = await supabase.auth.signUp({ email, password })
+    setMessage(error ? error.message : 'Account created. Now sign in.')
+  }
+
+  async function signIn() {
+    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    setMessage(error ? error.message : 'Signed in.')
+  }
+
+  async function signOut() {
+    await supabase.auth.signOut()
+    setResult(null)
+    setProjects([])
+  }
+
+  async function loadProjects() {
+    const { data } = await supabase
+      .from('projects')
+      .select('id, requirement, app_name, plan, files, test_report, agents, api_calls, fix_attempts, created_at')
+      .order('created_at', { ascending: false })
+    setProjects(data || [])
+  }
+
+  useEffect(() => {
+    if (user) loadProjects()
+  }, [user])
+
+  async function saveProject() {
+    if (!result || !user) return
+    const { error } = await supabase.from('projects').insert({
+      user_id: user.id,
+      requirement: result.requirement,
+      app_name: result.plan.appName,
+      plan: result.plan,
+      files: result.files,
+      test_report: result.testReport,
+      agents: result.agents,
+      api_calls: result.apiCalls,
+      fix_attempts: result.fixAttempts || 0,
+    })
+    if (error) {
+      setSavedMessage(error.message)
+    } else {
+      setSavedMessage('Project saved.')
+      loadProjects()
+    }
+  }
+
+  function openProject(project) {
+    setResult({
+      requirement: project.requirement,
+      plan: project.plan,
+      files: project.files,
+      testReport: project.test_report,
+      agents: project.agents,
+      apiCalls: project.api_calls,
+      fixAttempts: project.fix_attempts,
+    })
+    setActiveFile(project.files[0]?.name || 'index.html')
+    setTab('preview')
+    setSavedMessage('')
+  }
+
+  async function deleteProject(id) {
+    await supabase.from('projects').delete().eq('id', id)
+    loadProjects()
+  }
+
+  function downloadFile(file) {
+    const blob = new Blob([file.content], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = file.name
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  async function generate() {
+    setBusy(true)
+    setError('')
+    setResult(null)
+    try {
+      const res = await fetch('http://localhost:5000/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requirement }),
+      })
+      const data = await res.json()
+      if (!data.ok) throw new Error(data.error || 'Generation failed')
+      setResult(data)
+      setActiveFile(data.files[0]?.name || 'index.html')
+      setTab('preview')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const agentStatus = useMemo(() => {
+    const map = {}
+    if (result) {
+      for (const a of result.agents) map[a.agent] = a
+    }
+    return map
+  }, [result])
+
+
+  const analytics = useMemo(() => {
+    if (!projects.length) return null
+    const total = projects.length
+    const passed = projects.filter((p) => p.test_report?.passed).length
+    const totalCalls = projects.reduce((a, p) => a + (p.api_calls || 0), 0)
+    const totalFixes = projects.reduce((a, p) => a + (p.fix_attempts || 0), 0)
+
+    const agentTotals = {}
+    for (const project of projects) {
+      for (const a of project.agents || []) {
+        if (!agentTotals[a.agent]) agentTotals[a.agent] = { totalMs: 0, runs: 0 }
+        agentTotals[a.agent].totalMs += a.durationMs || 0
+        agentTotals[a.agent].runs += 1
+      }
+    }
+    const agentAverages = Object.entries(agentTotals).map(([name, v]) => ({
+      name,
+      seconds: v.totalMs / v.runs / 1000,
+    }))
+    const maxSeconds = Math.max(...agentAverages.map((a) => a.seconds), 0.1)
+
+    return {
+      total,
+      passed,
+      passRate: Math.round((passed / total) * 100),
+      averageCalls: (totalCalls / total).toFixed(1),
+      totalFixes,
+      agentAverages,
+      maxSeconds,
+    }
+  }, [projects])
+
+  const previewHtml = useMemo(() => (result ? buildPreview(result.files) : ''), [result])
+  const currentFile = result?.files.find((f) => f.name === activeFile)
+
+  if (!user) {
+    return (
+      <main className="page">
+        <section className="card">
+          <p className="eyebrow">Think. Plan. Build. Test. Evolve.</p>
+          <h1>DevMind</h1>
+          <p className="sub">Multi-agent AI software development workspace</p>
+          <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <div className="row">
+            <button onClick={signIn}>Sign in</button>
+            <button className="ghost" onClick={signUp}>Create account</button>
+          </div>
+          {message && <p className="msg">{message}</p>}
+        </section>
+      </main>
+    )
+  }
+
+  return (
+    <div className="shell">
+      <header className="topbar">
+        <div>
+          <strong>DevMind</strong>
+          <span className="muted"> multi-agent workspace</span>
+        </div>
+        <div className="row tight">
+          <span className="muted">{user.email}</span>
+          <button className="ghost small" onClick={signOut}>Sign out</button>
+        </div>
+      </header>
+
+      <section className="panel">
+        <label className="label" htmlFor="req">What do you want to build?</label>
+        <textarea
+          id="req"
+          rows={3}
+          placeholder="Build a responsive expense tracker with categories and local storage"
+          value={requirement}
+          onChange={(e) => setRequirement(e.target.value)}
+        />
+        <button className="primary" disabled={busy || requirement.trim().length < 5} onClick={generate}>
+          {busy ? 'Agents are working…' : 'Generate app'}
+        </button>
+        {busy && <p className="msg">Planner, Coder and Tester are running. This usually takes 10–20 seconds.</p>}
+        {error && <p className="error">{error}</p>}
+      </section>
+
+      {(busy || result) && (
+        <section className="panel">
+          <h2>Agents</h2>
+          <div className="agents">
+            {AGENT_ORDER.map((name) => {
+              const a = agentStatus[name]
+              const state = a ? a.status : busy ? 'running' : 'skipped'
+              return (
+                <div key={name} className={`agent ${state}`}>
+                  <span className="dot" />
+                  <div>
+                    <div className="agent-name">{name}</div>
+                    <div className="muted small-text">
+                      {a ? `${a.status} · ${(a.durationMs / 1000).toFixed(1)}s` : state}
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          {result && (
+            <p className="msg">
+              {result.plan.appName} · {result.apiCalls} AI calls · tests {result.testReport.passed ? 'passed' : 'failed'}
+              {result.fixAttempts > 0 ? ` · ${result.fixAttempts} fix attempt(s)` : ''}
+            </p>
+          )}
+        </section>
+      )}
+
+
+      {analytics && (
+        <section className="panel">
+          <h2>Your numbers</h2>
+          <div className="stats">
+            <div className="stat">
+              <div className="stat-value">{analytics.total}</div>
+              <div className="muted small-text">projects saved</div>
+            </div>
+            <div className="stat">
+              <div className="stat-value">{analytics.passRate}%</div>
+              <div className="muted small-text">tests passed</div>
+            </div>
+            <div className="stat">
+              <div className="stat-value">{analytics.averageCalls}</div>
+              <div className="muted small-text">AI calls per app</div>
+            </div>
+            <div className="stat">
+              <div className="stat-value">{analytics.totalFixes}</div>
+              <div className="muted small-text">fix attempts</div>
+            </div>
+          </div>
+
+          <h3>Average agent time</h3>
+          <div className="bars">
+            {analytics.agentAverages.map((a) => (
+              <div key={a.name} className="bar-row">
+                <span className="bar-label">{a.name}</span>
+                <div className="bar-track">
+                  <div
+                    className="bar-fill"
+                    style={{ width: `${Math.max(4, (a.seconds / analytics.maxSeconds) * 100)}%` }}
+                  />
+                </div>
+                <span className="muted small-text">{a.seconds.toFixed(1)}s</span>
+              </div>
+            ))}
+          </div>
+          <p className="msg">Counted from your saved projects only.</p>
+        </section>
+      )}
+
+      {projects.length > 0 && (
+        <section className="panel">
+          <h2>Saved projects</h2>
+          <ul className="projects">
+            {projects.map((project) => (
+              <li key={project.id}>
+                <button className="ghost small" onClick={() => openProject(project)}>
+                  {project.app_name}
+                </button>
+                <span className="muted small-text">
+                  {new Date(project.created_at).toLocaleString()}
+                </span>
+                <button className="ghost small" onClick={() => deleteProject(project.id)}>
+                  Delete
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {result && (
+        <section className="panel">
+          <div className="row spread">
+            <h2>{result.plan.appName}</h2>
+            <div className="row tight">
+              <button className={tab === 'preview' ? 'small' : 'ghost small'} onClick={() => setTab('preview')}>Preview</button>
+              <button className={tab === 'code' ? 'small' : 'ghost small'} onClick={() => setTab('code')}>Code</button>
+              <button className={tab === 'plan' ? 'small' : 'ghost small'} onClick={() => setTab('plan')}>Plan</button>
+              <button className={tab === 'tests' ? 'small' : 'ghost small'} onClick={() => setTab('tests')}>Tests</button>
+              <button className="small" onClick={saveProject}>Save project</button>
+            </div>
+          </div>
+          {savedMessage && <p className="msg">{savedMessage}</p>}
+
+          {tab === 'preview' && (
+            <iframe
+              className="preview"
+              title="Generated app preview"
+              sandbox="allow-scripts"
+              srcDoc={previewHtml}
+            />
+          )}
+
+          {tab === 'code' && (
+            <>
+              <div className="row tight files">
+                {result.files.map((f) => (
+                  <button
+                    key={f.name}
+                    className={activeFile === f.name ? 'small' : 'ghost small'}
+                    onClick={() => setActiveFile(f.name)}
+                  >
+                    {f.name}
+                  </button>
+                ))}
+                {currentFile && (
+                  <button className="ghost small" onClick={() => downloadFile(currentFile)}>
+                    Download {currentFile.name}
+                  </button>
+                )}
+              </div>
+              <pre className="code">{currentFile?.content}</pre>
+            </>
+          )}
+
+          {tab === 'plan' && (
+            <div className="plan">
+              <p>{result.plan.summary}</p>
+              <h3>Features</h3>
+              <ul>{result.plan.features.map((f) => <li key={f}>{f}</li>)}</ul>
+              <h3>Acceptance criteria</h3>
+              <ul>{result.plan.acceptanceCriteria.map((c) => <li key={c}>{c}</li>)}</ul>
+            </div>
+          )}
+
+          {tab === 'tests' && (
+            <ul className="checks">
+              {result.testReport.checks.map((c) => (
+                <li key={c.name} className={c.passed ? 'pass' : 'fail'}>
+                  {c.passed ? '✓' : '✗'} {c.name}{c.detail ? ` — ${c.detail}` : ''}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+    </div>
+  )
+}
+
+export default App

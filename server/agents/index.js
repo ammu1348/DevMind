@@ -1,0 +1,98 @@
+import 'dotenv/config'
+import express from 'express'
+import cors from 'cors'
+import { GoogleGenAI } from '@google/genai'
+import { z } from 'zod'
+import { runPlanner } from './agents/planner.js'
+import { runCoder } from './agents/coder.js'
+import { runTester } from './agents/tester.js'
+import { runFixer } from './agents/fixer.js'
+
+const app = express()
+const PORT = process.env.PORT || 5000
+const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
+const MAX_FIX_ATTEMPTS = 2
+
+app.use(cors({ origin: ['http://localhost:5173', 'http://localhost:5174'] }))
+app.use(express.json({ limit: '2mb' }))
+
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
+
+app.get('/api/health', (req, res) => {
+  res.json({ ok: true, service: 'DevMind backend' })
+})
+
+const RequirementSchema = z.object({
+  requirement: z.string().min(5).max(2000),
+})
+
+app.post('/api/plan', async (req, res) => {
+  const parsed = RequirementSchema.safeParse(req.body)
+  if (!parsed.success) {
+    return res.status(400).json({ ok: false, error: 'Requirement must be at least 5 characters.' })
+  }
+
+  try {
+    const result = await runPlanner(ai, MODEL, parsed.data.requirement)
+    res.json({ ok: true, ...result })
+  } catch (error) {
+    res.status(500).json({ ok: false, error: error.message })
+  }
+})
+
+app.post('/api/generate', async (req, res) => {
+  const parsed = RequirementSchema.safeParse(req.body)
+  if (!parsed.success) {
+    return res.status(400).json({ ok: false, error: 'Requirement must be at least 5 characters.' })
+  }
+
+  const requirement = parsed.data.requirement
+  const agents = []
+  let apiCalls = 0
+
+  try {
+    const planner = await runPlanner(ai, MODEL, requirement)
+    apiCalls += 1
+    agents.push({ agent: planner.agent, status: planner.status, durationMs: planner.durationMs })
+
+    const coder = await runCoder(ai, MODEL, requirement, planner.plan)
+    apiCalls += 1
+    agents.push({ agent: coder.agent, status: coder.status, durationMs: coder.durationMs })
+
+    let files = coder.files
+    let notes = coder.notes
+    let tester = runTester(planner.plan, files)
+    agents.push({ agent: tester.agent, status: tester.status, durationMs: tester.durationMs })
+
+    let fixAttempts = 0
+    while (!tester.passed && fixAttempts < MAX_FIX_ATTEMPTS) {
+      fixAttempts += 1
+      const fixer = await runFixer(ai, MODEL, requirement, planner.plan, files, tester.failures)
+      apiCalls += 1
+      agents.push({ agent: fixer.agent, status: fixer.status, durationMs: fixer.durationMs, attempt: fixAttempts })
+      files = fixer.files
+      notes = fixer.notes
+
+      tester = runTester(planner.plan, files)
+      agents.push({ agent: tester.agent, status: tester.status, durationMs: tester.durationMs })
+    }
+
+    res.json({
+      ok: true,
+      requirement,
+      plan: planner.plan,
+      files,
+      notes,
+      testReport: { passed: tester.passed, checks: tester.checks, failures: tester.failures },
+      fixAttempts,
+      agents,
+      apiCalls,
+    })
+  } catch (error) {
+    res.status(500).json({ ok: false, error: error.message, agents, apiCalls })
+  }
+})
+
+app.listen(PORT, () => {
+  console.log(`DevMind server running on http://localhost:${PORT}`)
+})

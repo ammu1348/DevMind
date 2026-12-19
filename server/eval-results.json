@@ -1,0 +1,121 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "runAt": "2026-12-19T07:24:38.960Z",
+  "totalPrompts": 10,
+  "passed": 10,
+  "successRate": "100%",
+  "averageApiCalls": 2,
+  "averageDurationSeconds": 12.2,
+  "results": [
+    {
+      "requirement": "Build a responsive expense tracker with categories and local storage",
+      "appName": "Expense Tracker",
+      "success": true,
+      "checksPassed": 13,
+      "checksTotal": 13,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 11829
+    },
+    {
+      "requirement": "Build a quiz app with timer and score",
+      "appName": "Quiz Master",
+      "success": true,
+      "checksPassed": 13,
+      "checksTotal": 13,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 14343
+    },
+    {
+      "requirement": "Build a task manager with add, complete and delete",
+      "appName": "Task Manager",
+      "success": true,
+      "checksPassed": 13,
+      "checksTotal": 13,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 8538
+    },
+    {
+      "requirement": "Build a student dashboard with marks chart",
+      "appName": "student-dashboard-marks-chart",
+      "success": true,
+      "checksPassed": 13,
+      "checksTotal": 13,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 19613
+    },
+    {
+      "requirement": "Build a personal portfolio page with projects section",
+      "appName": "Personal Portfolio",
+      "success": true,
+      "checksPassed": 13,
+      "checksTotal": 13,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 20735
+    },
+    {
+      "requirement": "Build a BMI calculator with result category",
+      "appName": "BMI Calculator",
+      "success": true,
+      "checksPassed": 13,
+      "checksTotal": 13,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 9977
+    },
+    {
+      "requirement": "Build a Pomodoro timer with start, pause and reset",
+      "appName": "Pomodoro Timer",
+      "success": true,
+      "checksPassed": 13,
+      "checksTotal": 13,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 5737
+    },
+    {
+      "requirement": "Build a notes app with search and local storage",
+      "appName": "Notes App",
+      "success": true,
+      "checksPassed": 13,
+      "checksTotal": 13,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 10639
+    },
+    {
+      "requirement": "Build a weather UI page with city search box and sample cards",
+      "appName": "Weather UI Dashboard",
+      "success": true,
+      "checksPassed": 13,
+      "checksTotal": 13,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 10619
+    },
+    {
+      "requirement": "Build a habit tracker with weekly checkboxes",
+      "appName": "Habit Tracker",
+      "success": true,
+      "checksPassed": 13,
+      "checksTotal": 13,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 9886
+    }
+  ]
+}

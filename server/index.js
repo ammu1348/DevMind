@@ -26,6 +26,34 @@ const allowedOrigins = [
 app.use(cors({ origin: allowedOrigins }))
 app.use(express.json({ limit: '2mb' }))
 
+
+// --- Security basics (no extra dependency) ---
+// Simple security headers on every response
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('X-Frame-Options', 'DENY')
+  res.setHeader('Referrer-Policy', 'no-referrer')
+  next()
+})
+
+// Rate limit for /api/generate: max 10 generations per 10 minutes per IP.
+// Per-user limiting needs server-side auth verification, which is a
+// documented limitation; IP limiting still stops abuse of the free quota.
+const generateHits = new Map()
+function generateRateLimit(req, res, next) {
+  const now = Date.now()
+  const windowMs = 10 * 60 * 1000
+  const maxHits = 10
+  const key = req.ip || 'unknown'
+  const hits = (generateHits.get(key) || []).filter((t) => now - t < windowMs)
+  if (hits.length >= maxHits) {
+    return res.status(429).json({ ok: false, error: 'Too many generations. Please wait a few minutes.' })
+  }
+  hits.push(now)
+  generateHits.set(key, hits)
+  next()
+}
+
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
 
 app.get('/api/health', (req, res) => {
@@ -50,7 +78,7 @@ app.post('/api/plan', async (req, res) => {
   }
 })
 
-app.post('/api/generate', async (req, res) => {
+app.post('/api/generate', generateRateLimit, async (req, res) => {
   const parsed = RequirementSchema.safeParse(req.body)
   if (!parsed.success) {
     return res.status(400).json({ ok: false, error: 'Requirement must be at least 5 characters.' })

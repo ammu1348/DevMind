@@ -1,0 +1,155 @@
+{
+  "note": "Ambiguous prompts pass if the app loads without runtime errors and has at least one working interactive element; requirement fit is judged manually and reported separately.",
+  "prompts": [
+    {
+      "id": "simple-1",
+      "category": "simple",
+      "prompt": "Build a counter app with increment, decrement and reset buttons"
+    },
+    {
+      "id": "simple-2",
+      "category": "simple",
+      "prompt": "Build a digital clock showing hours, minutes and seconds"
+    },
+    {
+      "id": "simple-3",
+      "category": "simple",
+      "prompt": "Build a BMI calculator with result category"
+    },
+    {
+      "id": "simple-4",
+      "category": "simple",
+      "prompt": "Build a tip calculator that splits the bill between people"
+    },
+    {
+      "id": "simple-5",
+      "category": "simple",
+      "prompt": "Build a random quote generator with a next button"
+    },
+    {
+      "id": "simple-6",
+      "category": "simple",
+      "prompt": "Build a stopwatch with start, pause and reset"
+    },
+    {
+      "id": "simple-7",
+      "category": "simple",
+      "prompt": "Build a password generator with length slider and copy button"
+    },
+    {
+      "id": "simple-8",
+      "category": "simple",
+      "prompt": "Build a color palette generator that shows hex codes"
+    },
+    {
+      "id": "medium-1",
+      "category": "medium",
+      "prompt": "Build a task manager with add, complete, delete and localStorage"
+    },
+    {
+      "id": "medium-2",
+      "category": "medium",
+      "prompt": "Build an expense tracker with categories, total and localStorage"
+    },
+    {
+      "id": "medium-3",
+      "category": "medium",
+      "prompt": "Build a quiz app with 5 questions, timer and score"
+    },
+    {
+      "id": "medium-4",
+      "category": "medium",
+      "prompt": "Build a notes app with search, edit and localStorage"
+    },
+    {
+      "id": "medium-5",
+      "category": "medium",
+      "prompt": "Build a habit tracker with weekly checkboxes saved in localStorage"
+    },
+    {
+      "id": "medium-6",
+      "category": "medium",
+      "prompt": "Build a signup form with email, password strength and validation messages"
+    },
+    {
+      "id": "medium-7",
+      "category": "medium",
+      "prompt": "Build a Pomodoro timer with work and break modes and session count"
+    },
+    {
+      "id": "medium-8",
+      "category": "medium",
+      "prompt": "Build a student marks dashboard with a bar chart drawn in canvas"
+    },
+    {
+      "id": "medium-9",
+      "category": "medium",
+      "prompt": "Build a shopping list with quantity, price and grand total"
+    },
+    {
+      "id": "medium-10",
+      "category": "medium",
+      "prompt": "Build a flashcard app for English words with flip animation and next/previous"
+    },
+    {
+      "id": "hard-1",
+      "category": "hard",
+      "prompt": "Build a kanban board with three columns and drag and drop cards"
+    },
+    {
+      "id": "hard-2",
+      "category": "hard",
+      "prompt": "Build a multi-step form with progress bar, validation on each step and a summary page"
+    },
+    {
+      "id": "hard-3",
+      "category": "hard",
+      "prompt": "Build a calendar month view where clicking a date lets you add an event"
+    },
+    {
+      "id": "hard-4",
+      "category": "hard",
+      "prompt": "Build a typing speed test with words per minute and accuracy"
+    },
+    {
+      "id": "hard-5",
+      "category": "hard",
+      "prompt": "Build a memory matching card game with moves counter and win message"
+    },
+    {
+      "id": "hard-6",
+      "category": "hard",
+      "prompt": "Build a budget planner with income, expenses and a pie chart drawn in canvas"
+    },
+    {
+      "id": "hard-7",
+      "category": "hard",
+      "prompt": "Build a markdown editor with live preview side by side"
+    },
+    {
+      "id": "hard-8",
+      "category": "hard",
+      "prompt": "Build a snake game with keyboard controls, score and game over screen"
+    },
+    {
+      "id": "ambiguous-1",
+      "category": "ambiguous",
+      "prompt": "Build something useful for students"
+    },
+    {
+      "id": "ambiguous-2",
+      "category": "ambiguous",
+      "prompt": "Make an app for my shop"
+    },
+    {
+      "id": "ambiguous-3",
+      "category": "ambiguous",
+      "prompt": "Build a dashboard"
+    },
+    {
+      "id": "ambiguous-4",
+      "category": "ambiguous",
+      "prompt": "Make a fun game"
+    }
+  ]
+}

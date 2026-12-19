@@ -12,6 +12,11 @@ const app = express()
 const PORT = process.env.PORT || 5000
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
 const MAX_FIX_ATTEMPTS = 2
+// FIXER_ENABLED=false turns the Fixer agent off, so evals can compare
+// pass rate with and without it. Default is ON (normal behaviour).
+const FIXER_ENABLED = !['false', '0', 'off'].includes(
+  String(process.env.FIXER_ENABLED ?? 'true').toLowerCase()
+)
 
 const allowedOrigins = [
   'http://localhost:5173',
@@ -24,7 +29,7 @@ app.use(express.json({ limit: '2mb' }))
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
 
 app.get('/api/health', (req, res) => {
-  res.json({ ok: true, service: 'DevMind backend' })
+  res.json({ ok: true, service: 'DevMind backend', fixerEnabled: FIXER_ENABLED })
 })
 
 const RequirementSchema = z.object({
@@ -70,7 +75,7 @@ app.post('/api/generate', async (req, res) => {
     agents.push({ agent: tester.agent, status: tester.status, durationMs: tester.durationMs })
 
     let fixAttempts = 0
-    while (!tester.passed && fixAttempts < MAX_FIX_ATTEMPTS) {
+    while (FIXER_ENABLED && !tester.passed && fixAttempts < MAX_FIX_ATTEMPTS) {
       fixAttempts += 1
       const fixer = await runFixer(ai, MODEL, requirement, planner.plan, files, tester.failures)
       apiCalls += 1
@@ -90,6 +95,7 @@ app.post('/api/generate', async (req, res) => {
       notes,
       testReport: { passed: tester.passed, checks: tester.checks, failures: tester.failures },
       fixAttempts,
+      fixerEnabled: FIXER_ENABLED,
       agents,
       apiCalls,
     })

@@ -1,0 +1,548 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fixerEnabled": false,
+  "runAt": "2026-12-19T14:19:38.039Z",
+  "totalPrompts": 30,
+  "passed": 10,
+  "staticPassed": 17,
+  "runtimePassed": 14,
+  "averageApiCalls": 1.93,
+  "averageDurationSeconds": 45.1,
+  "results": [
+    {
+      "id": "simple-1",
+      "category": "simple",
+      "prompt": "Build a counter app with increment, decrement and reset buttons",
+      "appName": "Counter App",
+      "staticPassed": true,
+      "checksPassed": 18,
+      "checksTotal": 18,
+      "runtimePassed": true,
+      "runtimeErrors": [],
+      "passed": true,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 40645
+    },
+    {
+      "id": "simple-2",
+      "category": "simple",
+      "prompt": "Build a digital clock showing hours, minutes and seconds",
+      "appName": "digital-clock",
+      "staticPassed": true,
+      "checksPassed": 18,
+      "checksTotal": 18,
+      "runtimePassed": false,
+      "runtimeErrors": [
+        "pageerror: Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+      ],
+      "passed": false,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 8793
+    },
+    {
+      "id": "simple-3",
+      "category": "simple",
+      "prompt": "Build a BMI calculator with result category",
+      "appName": "BMI Calculator",
+      "staticPassed": false,
+      "checksPassed": 17,
+      "checksTotal": 18,
+      "runtimePassed": true,
+      "runtimeErrors": [],
+      "passed": false,
+      "failures": [
+        "No calls to undefined functions: undefined: Weight, Height, var"
+      ],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 80761
+    },
+    {
+      "id": "simple-4",
+      "category": "simple",
+      "prompt": "Build a tip calculator that splits the bill between people",
+      "appName": "Tip Calculator",
+      "staticPassed": true,
+      "checksPassed": 18,
+      "checksTotal": 18,
+      "runtimePassed": true,
+      "runtimeErrors": [],
+      "passed": true,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 77907
+    },
+    {
+      "id": "simple-5",
+      "category": "simple",
+      "prompt": "Build a random quote generator with a next button",
+      "appName": "Random Quote Generator",
+      "staticPassed": true,
+      "checksPassed": 18,
+      "checksTotal": 18,
+      "runtimePassed": true,
+      "runtimeErrors": [],
+      "passed": true,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 52756
+    },
+    {
+      "id": "simple-6",
+      "category": "simple",
+      "prompt": "Build a stopwatch with start, pause and reset",
+      "appName": "Stopwatch App",
+      "staticPassed": true,
+      "checksPassed": 18,
+      "checksTotal": 18,
+      "runtimePassed": true,
+      "runtimeErrors": [],
+      "passed": true,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 8583
+    },
+    {
+      "id": "simple-7",
+      "category": "simple",
+      "prompt": "Build a password generator with length slider and copy button",
+      "appName": "Password Generator",
+      "staticPassed": true,
+      "checksPassed": 18,
+      "checksTotal": 18,
+      "runtimePassed": true,
+      "runtimeErrors": [],
+      "passed": true,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 31831
+    },
+    {
+      "id": "simple-8",
+      "category": "simple",
+      "prompt": "Build a color palette generator that shows hex codes",
+      "appName": "Color Palette Generator",
+      "staticPassed": true,
+      "checksPassed": 18,
+      "checksTotal": 18,
+      "runtimePassed": true,
+      "runtimeErrors": [],
+      "passed": true,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 99388
+    },
+    {
+      "id": "medium-1",
+      "category": "medium",
+      "prompt": "Build a task manager with add, complete, delete and localStorage",
+      "appName": "TaskManager",
+      "staticPassed": true,
+      "checksPassed": 18,
+      "checksTotal": 18,
+      "runtimePassed": false,
+      "runtimeErrors": [
+        "pageerror: Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+      ],
+      "passed": false,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 71098
+    },
+    {
+      "id": "medium-2",
+      "category": "medium",
+      "prompt": "Build an expense tracker with categories, total and localStorage",
+      "appName": "Expense Tracker",
+      "staticPassed": true,
+      "checksPassed": 18,
+      "checksTotal": 18,
+      "runtimePassed": false,
+      "runtimeErrors": [
+        "pageerror: Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+      ],
+      "passed": false,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 15502
+    },
+    {
+      "id": "medium-3",
+      "category": "medium",
+      "prompt": "Build a quiz app with 5 questions, timer and score",
+      "appName": "Quiz App",
+      "staticPassed": false,
+      "checksPassed": 17,
+      "checksTotal": 18,
+      "runtimePassed": true,
+      "runtimeErrors": [],
+      "passed": false,
+      "failures": [
+        "No calls to undefined functions: undefined: shift, unshift, pop, push, var"
+      ],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 16115
+    },
+    {
+      "id": "medium-4",
+      "category": "medium",
+      "prompt": "Build a notes app with search, edit and localStorage",
+      "appName": "Notes App",
+      "staticPassed": false,
+      "checksPassed": 17,
+      "checksTotal": 18,
+      "runtimePassed": false,
+      "runtimeErrors": [
+        "pageerror: Failed to execute 'write' on 'Document': Unexpected token ','"
+      ],
+      "passed": false,
+      "failures": [
+        "JavaScript syntax is valid: Unexpected token ','"
+      ],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 15137
+    },
+    {
+      "id": "medium-5",
+      "category": "medium",
+      "prompt": "Build a habit tracker with weekly checkboxes saved in localStorage",
+      "appName": "Habit Tracker",
+      "staticPassed": false,
+      "checksPassed": 17,
+      "checksTotal": 18,
+      "runtimePassed": false,
+      "runtimeErrors": [
+        "pageerror: Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+      ],
+      "passed": false,
+      "failures": [
+        "No calls to undefined functions: undefined: week"
+      ],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 19641
+    },
+    {
+      "id": "medium-6",
+      "category": "medium",
+      "prompt": "Build a signup form with email, password strength and validation messages",
+      "appName": "Signup Form with Password Strength and Validation",
+      "staticPassed": false,
+      "checksPassed": 17,
+      "checksTotal": 18,
+      "runtimePassed": true,
+      "runtimeErrors": [],
+      "passed": false,
+      "failures": [
+        "No calls to undefined functions: undefined: var"
+      ],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 30883
+    },
+    {
+      "id": "medium-7",
+      "category": "medium",
+      "prompt": "Build a Pomodoro timer with work and break modes and session count",
+      "appName": "Pomodoro Timer",
+      "staticPassed": true,
+      "checksPassed": 18,
+      "checksTotal": 18,
+      "runtimePassed": true,
+      "runtimeErrors": [],
+      "passed": true,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 35089
+    },
+    {
+      "id": "medium-8",
+      "category": "medium",
+      "prompt": "Build a student marks dashboard with a bar chart drawn in canvas",
+      "appName": "Student Marks Dashboard",
+      "staticPassed": false,
+      "checksPassed": 17,
+      "checksTotal": 18,
+      "runtimePassed": false,
+      "runtimeErrors": [
+        "pageerror: Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+      ],
+      "passed": false,
+      "failures": [
+        "No calls to undefined functions: undefined: deleteStudent, Lines"
+      ],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 17632
+    },
+    {
+      "id": "medium-9",
+      "category": "medium",
+      "prompt": "Build a shopping list with quantity, price and grand total",
+      "appName": "Shopping List App",
+      "staticPassed": true,
+      "checksPassed": 18,
+      "checksTotal": 18,
+      "runtimePassed": false,
+      "runtimeErrors": [
+        "pageerror: Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+      ],
+      "passed": false,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 25128
+    },
+    {
+      "id": "medium-10",
+      "category": "medium",
+      "prompt": "Build a flashcard app for English words with flip animation and next/previous",
+      "appName": "English Flashcard App",
+      "staticPassed": false,
+      "checksPassed": 17,
+      "checksTotal": 18,
+      "runtimePassed": false,
+      "runtimeErrors": [
+        "pageerror: Failed to execute 'write' on 'Document': Invalid or unexpected token"
+      ],
+      "passed": false,
+      "failures": [
+        "JavaScript syntax is valid: Invalid or unexpected token"
+      ],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 18969
+    },
+    {
+      "id": "hard-1",
+      "category": "hard",
+      "prompt": "Build a kanban board with three columns and drag and drop cards",
+      "appName": null,
+      "staticPassed": false,
+      "checksPassed": 0,
+      "checksTotal": 0,
+      "runtimePassed": false,
+      "runtimeErrors": [],
+      "passed": false,
+      "failures": [
+        "Coder returned invalid JSON"
+      ],
+      "fixAttempts": 0,
+      "apiCalls": 1,
+      "durationMs": 12932
+    },
+    {
+      "id": "hard-2",
+      "category": "hard",
+      "prompt": "Build a multi-step form with progress bar, validation on each step and a summary page",
+      "appName": "Multi-Step Form App",
+      "staticPassed": true,
+      "checksPassed": 18,
+      "checksTotal": 18,
+      "runtimePassed": true,
+      "runtimeErrors": [],
+      "passed": true,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 60689
+    },
+    {
+      "id": "hard-3",
+      "category": "hard",
+      "prompt": "Build a calendar month view where clicking a date lets you add an event",
+      "appName": "Calendar Month View with Event Planner",
+      "staticPassed": false,
+      "checksPassed": 16,
+      "checksTotal": 18,
+      "runtimePassed": false,
+      "runtimeErrors": [
+        "pageerror: Failed to execute 'write' on 'Document': Invalid or unexpected token"
+      ],
+      "passed": false,
+      "failures": [
+        "JavaScript syntax is valid: Invalid or unexpected token",
+        "No calls to undefined functions: undefined: cells"
+      ],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 62266
+    },
+    {
+      "id": "hard-4",
+      "category": "hard",
+      "prompt": "Build a typing speed test with words per minute and accuracy",
+      "appName": "Typing Speed Test",
+      "staticPassed": false,
+      "checksPassed": 17,
+      "checksTotal": 18,
+      "runtimePassed": true,
+      "runtimeErrors": [],
+      "passed": false,
+      "failures": [
+        "No calls to undefined functions: undefined: needed"
+      ],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 62321
+    },
+    {
+      "id": "hard-5",
+      "category": "hard",
+      "prompt": "Build a memory matching card game with moves counter and win message",
+      "appName": "Memory Matching Game",
+      "staticPassed": true,
+      "checksPassed": 18,
+      "checksTotal": 18,
+      "runtimePassed": true,
+      "runtimeErrors": [],
+      "passed": true,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 71868
+    },
+    {
+      "id": "hard-6",
+      "category": "hard",
+      "prompt": "Build a budget planner with income, expenses and a pie chart drawn in canvas",
+      "appName": "Budget Planner",
+      "staticPassed": false,
+      "checksPassed": 17,
+      "checksTotal": 18,
+      "runtimePassed": false,
+      "runtimeErrors": [
+        "pageerror: Failed to execute 'write' on 'Document': Invalid or unexpected token"
+      ],
+      "passed": false,
+      "failures": [
+        "No calls to undefined functions: undefined: change, var, deleteTransaction, d"
+      ],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 57608
+    },
+    {
+      "id": "hard-7",
+      "category": "hard",
+      "prompt": "Build a markdown editor with live preview side by side",
+      "appName": null,
+      "staticPassed": false,
+      "checksPassed": 0,
+      "checksTotal": 0,
+      "runtimePassed": false,
+      "runtimeErrors": [],
+      "passed": false,
+      "failures": [
+        "Coder returned invalid JSON"
+      ],
+      "fixAttempts": 0,
+      "apiCalls": 1,
+      "durationMs": 11296
+    },
+    {
+      "id": "hard-8",
+      "category": "hard",
+      "prompt": "Build a snake game with keyboard controls, score and game over screen",
+      "appName": "Classic Snake Game",
+      "staticPassed": true,
+      "checksPassed": 18,
+      "checksTotal": 18,
+      "runtimePassed": false,
+      "runtimeErrors": [
+        "pageerror: Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+      ],
+      "passed": false,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 64069
+    },
+    {
+      "id": "ambiguous-1",
+      "category": "ambiguous",
+      "prompt": "Build something useful for students",
+      "appName": "StudentStudyHub",
+      "staticPassed": true,
+      "checksPassed": 18,
+      "checksTotal": 18,
+      "runtimePassed": false,
+      "runtimeErrors": [
+        "pageerror: Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+      ],
+      "passed": false,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 77285
+    },
+    {
+      "id": "ambiguous-2",
+      "category": "ambiguous",
+      "prompt": "Make an app for my shop",
+      "appName": "Shop Inventory and Sales App",
+      "staticPassed": false,
+      "checksPassed": 17,
+      "checksTotal": 18,
+      "runtimePassed": false,
+      "runtimeErrors": [
+        "pageerror: Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+      ],
+      "passed": false,
+      "failures": [
+        "No calls to undefined functions: undefined: Beans, Bags, Milk, var, openEditProductModal, deleteProduct, deleteSale"
+      ],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 60011
+    },
+    {
+      "id": "ambiguous-3",
+      "category": "ambiguous",
+      "prompt": "Build a dashboard",
+      "appName": "Simple Dashboard",
+      "staticPassed": true,
+      "checksPassed": 18,
+      "checksTotal": 18,
+      "runtimePassed": true,
+      "runtimeErrors": [],
+      "passed": true,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 84614
+    },
+    {
+      "id": "ambiguous-4",
+      "category": "ambiguous",
+      "prompt": "Make a fun game",
+      "appName": "Whack-a-Mole Game",
+      "staticPassed": true,
+      "checksPassed": 18,
+      "checksTotal": 18,
+      "runtimePassed": false,
+      "runtimeErrors": [
+        "pageerror: Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+      ],
+      "passed": false,
+      "failures": [],
+      "fixAttempts": 0,
+      "apiCalls": 2,
+      "durationMs": 62526
+    }
+  ]
+}

@@ -11,6 +11,11 @@ import { runFixer } from './agents/fixer.js'
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
 const MAX_FIX_ATTEMPTS = 2
+// FIXER_ENABLED=false turns the Fixer agent off, so evals can compare
+// pass rate with and without it. Default is ON (normal behaviour).
+const FIXER_ENABLED = !['false', '0', 'off'].includes(
+  String(process.env.FIXER_ENABLED ?? 'true').toLowerCase()
+)
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
 
 const PROMPTS = [
@@ -43,7 +48,7 @@ async function runOne(requirement) {
     let files = coder.files
     let tester = runTester(planner.plan, files)
 
-    while (!tester.passed && fixAttempts < MAX_FIX_ATTEMPTS) {
+    while (FIXER_ENABLED && !tester.passed && fixAttempts < MAX_FIX_ATTEMPTS) {
       fixAttempts += 1
       const fixer = await runFixer(ai, MODEL, requirement, planner.plan, files, tester.failures)
       apiCalls += 1
@@ -89,6 +94,7 @@ for (const [index, prompt] of PROMPTS.entries()) {
 const passed = results.filter((r) => r.success).length
 const summary = {
   model: MODEL,
+  fixerEnabled: FIXER_ENABLED,
   runAt: new Date().toISOString(),
   totalPrompts: results.length,
   passed,
@@ -99,4 +105,5 @@ const summary = {
 }
 
 writeFileSync('eval-results.json', JSON.stringify(summary, null, 2))
-console.log(`\nDone: ${passed}/${results.length} passed (${summary.successRate}). Results saved to eval-results.json`)
+console.log(`\nFixer: ${FIXER_ENABLED ? 'ON' : 'OFF'}`)
+console.log(`Done: ${passed}/${results.length} passed (${summary.successRate}). Results saved to eval-results.json`)

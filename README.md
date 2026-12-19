@@ -4,6 +4,24 @@
 
 DevMind is a multi-agent AI software development workspace. You describe a small web application in plain language, and a team of agents plans it, writes the code, tests it, and fixes failures before showing you a live preview.
 
+**Live demo:** https://dev-mind-theta.vercel.app
+
+## Screenshots
+
+![Login](docs/screenshots/login.png)
+
+![Workspace](docs/screenshots/workspace.png)
+
+![Agents](docs/screenshots/agents.png)
+
+![Preview](docs/screenshots/preview.png)
+
+![Code](docs/screenshots/code.png)
+
+![Plan](docs/screenshots/plan.png)
+
+![Tests](docs/screenshots/tests.png)
+
 ## How it works
 
 ```
@@ -19,7 +37,7 @@ All agents use the same underlying Gemini model with different roles, system pro
 
 ## Features
 
-- Email login with Supabase Auth
+- Email and Google login with Supabase Auth
 - Structured, schema-validated agent outputs (Zod)
 - Real agent status and duration from actual execution — no simulated activity
 - Sandboxed live preview of the generated app (`allow-scripts` iframe)

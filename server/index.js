@@ -7,6 +7,8 @@ import { runPlanner } from './agents/planner.js'
 import { runCoder } from './agents/coder.js'
 import { runTester } from './agents/tester.js'
 import { runFixer } from './agents/fixer.js'
+import { requireAuth } from './middleware/auth.js'
+import { createRateLimit } from './middleware/rateLimit.js'
 
 const app = express()
 const PORT = process.env.PORT || 5000
@@ -36,23 +38,8 @@ app.use((req, res, next) => {
   next()
 })
 
-// Rate limit for /api/generate: max 10 generations per 10 minutes per IP.
-// Per-user limiting needs server-side auth verification, which is a
-// documented limitation; IP limiting still stops abuse of the free quota.
-const generateHits = new Map()
-function generateRateLimit(req, res, next) {
-  const now = Date.now()
-  const windowMs = 10 * 60 * 1000
-  const maxHits = 10
-  const key = req.ip || 'unknown'
-  const hits = (generateHits.get(key) || []).filter((t) => now - t < windowMs)
-  if (hits.length >= maxHits) {
-    return res.status(429).json({ ok: false, error: 'Too many generations. Please wait a few minutes.' })
-  }
-  hits.push(now)
-  generateHits.set(key, hits)
-  next()
-}
+// Rate limit: per verified user (10/10min) and per IP (20/10min)
+const generateRateLimit = createRateLimit()
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
 
@@ -64,7 +51,7 @@ const RequirementSchema = z.object({
   requirement: z.string().min(5).max(2000),
 })
 
-app.post('/api/plan', async (req, res) => {
+app.post('/api/plan', requireAuth, generateRateLimit, async (req, res) => {
   const parsed = RequirementSchema.safeParse(req.body)
   if (!parsed.success) {
     return res.status(400).json({ ok: false, error: 'Requirement must be at least 5 characters.' })
@@ -78,7 +65,7 @@ app.post('/api/plan', async (req, res) => {
   }
 })
 
-app.post('/api/generate', generateRateLimit, async (req, res) => {
+app.post('/api/generate', requireAuth, generateRateLimit, async (req, res) => {
   const parsed = RequirementSchema.safeParse(req.body)
   if (!parsed.success) {
     return res.status(400).json({ ok: false, error: 'Requirement must be at least 5 characters.' })

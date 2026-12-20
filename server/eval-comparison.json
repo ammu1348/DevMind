@@ -1,0 +1,64 @@
+{
+  "generatedAt": "2026-12-20T09:59:02.448Z",
+  "historicalBaseline": {
+    "fixerOff": {
+      "overall": "10/30",
+      "static": "17/30",
+      "runtime": "14/30",
+      "avgApiCalls": 1.93
+    },
+    "fixerOn": {
+      "overall": "16/30",
+      "static": "16/30",
+      "runtime": "27/30",
+      "avgApiCalls": 3.03
+    }
+  },
+  "pilot": {
+    "historicalOff": {
+      "prompts": 5,
+      "overallPass": 4,
+      "staticPass": 4,
+      "runtimePass": 4,
+      "functional": null,
+      "repair": null,
+      "avgApiCalls": 1.8,
+      "avgLatencyMs": 32157,
+      "tokenUsage": null
+    },
+    "v2StaticOn": {
+      "prompts": 5,
+      "overallPass": 4,
+      "staticPass": 4,
+      "runtimePass": 4,
+      "functional": null,
+      "repair": null,
+      "avgApiCalls": 1.8,
+      "avgLatencyMs": 29981.2,
+      "tokenUsage": null
+    },
+    "v2CombinedOn": {
+      "prompts": 5,
+      "overallPass": 5,
+      "staticPass": 5,
+      "runtimePass": 5,
+      "functional": {
+        "promptsWithFunctionalResults": 5,
+        "passed": 6,
+        "failed": 1,
+        "unsupported": 0,
+        "notExecuted": 0
+      },
+      "repair": {
+        "attempts": 2,
+        "accepted": 1,
+        "rejectedRolledBack": 1,
+        "withRegressions": 0
+      },
+      "avgApiCalls": 2.4,
+      "avgLatencyMs": 22156,
+      "tokenUsage": null
+    }
+  },
+  "note": "Historical criteria unchanged (static + runtime). Functional results reported separately; unsupported/not-executed never counted as passed. Missing metrics are null, not zero."
+}

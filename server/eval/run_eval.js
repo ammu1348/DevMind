@@ -13,6 +13,9 @@ import { runCoder } from '../agents/coder.js'
 import { runTester } from '../agents/tester.js'
 import { runFixer } from '../agents/fixer.js'
 import { checkRuntime } from './runtime-check.js'
+import { runRepairCycle } from '../testing/repair.js'
+import { staticResults } from '../testing/static-results.js'
+import { runOfflinePipeline } from '../testing/offline-pipeline.js'
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
 const MAX_FIX_ATTEMPTS = 2
@@ -21,11 +24,23 @@ const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => a.replace(/^--/, '').split('='))
 )
+const mode = args.mode || 'historical'
 const fixerEnabled = args.fixer !== 'off'
 const limit = args.limit ? Number(args.limit) : Infinity
 
 const { prompts } = JSON.parse(readFileSync(new URL('./prompts.json', import.meta.url), 'utf8'))
 const selected = prompts.slice(0, limit)
+const pilot = args.pilot === 'true' || limit === 5
+if (args['dry-run'] === 'true') {
+  console.log(JSON.stringify({
+    dryRun: true, model: MODEL, fixerEnabled,
+    mode: args.mode || (fixerEnabled ? 'static-on' : 'off'),
+    outputFile: pilot ? `eval-pilot-${mode}-${fixerEnabled ? 'on' : 'off'}.json` : `eval-results-${mode}-${fixerEnabled ? 'on' : 'off'}.json`,
+    prompts: selected.map((p) => ({ id: p.id, prompt: p.prompt })),
+    estimatedCalls: selected.length * (fixerEnabled ? 3 : 2),
+  }, null, 2))
+  process.exit(0)
+}
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function runOne(item) {
@@ -41,16 +56,52 @@ async function runOne(item) {
     let files = coder.files
     let tester = runTester(planner.plan, files)
     let runtime = await checkRuntime(files)
+    let repairReport = null
+    let functional = null
 
-    // Fixer gets both static failures and real runtime errors
-    while (fixerEnabled && (!tester.passed || !runtime.passed) && fixAttempts < MAX_FIX_ATTEMPTS) {
-      fixAttempts += 1
-      const problems = [...tester.failures, ...runtime.errors]
-      const fixer = await runFixer(ai, MODEL, item.prompt, planner.plan, files, problems)
-      apiCalls += 1
-      files = fixer.files
+    if (mode === 'v2-static' || mode === 'v2-combined') {
+      const fixerAdapter = async ({ files: snapshot, failures, attempt }) => {
+        fixAttempts = attempt
+        const fixer = await runFixer(ai, MODEL, item.prompt, planner.plan, snapshot, failures)
+        apiCalls += 1
+        return { files: fixer.files, notes: fixer.notes }
+      }
+      const repair = mode === 'v2-static'
+        ? await runRepairCycle({
+            initialFiles: files, initialNotes: coder.notes, requirement: item.prompt,
+            testDefinitions: planner.plan.functionalTests || [],
+            testFn: async (candidate) => staticResults(planner.plan, candidate),
+            fixerFn: fixerAdapter, enabled: fixerEnabled,
+          })
+        : await runOfflinePipeline({
+            plan: planner.plan, files, notes: coder.notes,
+            requirement: item.prompt, fixerFn: fixerAdapter, enabled: fixerEnabled,
+          })
+      files = repair.files
+      repairReport = repair.report || null
+      const fn = (repair.results || []).filter((r) => r.type === 'functional')
+      if (fn.length) {
+        functional = {
+          passed: fn.filter((r) => r.status === 'passed').length,
+          failed: fn.filter((r) => r.status === 'failed').length,
+          unsupported: fn.filter((r) => r.status === 'unsupported').length,
+          notExecuted: fn.filter((r) => r.status === 'not-executed').length,
+          results: fn,
+        }
+      }
       tester = runTester(planner.plan, files)
       runtime = await checkRuntime(files)
+    } else {
+      // Historical repair loop, unchanged for baseline comparison.
+      while (fixerEnabled && (!tester.passed || !runtime.passed) && fixAttempts < MAX_FIX_ATTEMPTS) {
+        fixAttempts += 1
+        const problems = [...tester.failures, ...runtime.errors]
+        const fixer = await runFixer(ai, MODEL, item.prompt, planner.plan, files, problems)
+        apiCalls += 1
+        files = fixer.files
+        tester = runTester(planner.plan, files)
+        runtime = await checkRuntime(files)
+      }
     }
 
     return {
@@ -63,6 +114,7 @@ async function runOne(item) {
       runtimeErrors: runtime.errors,
       passed: tester.passed && runtime.passed,
       failures: tester.failures,
+      mode, repairReport, functional,
       fixAttempts, apiCalls,
       durationMs: Date.now() - startedAt,
     }
@@ -71,13 +123,14 @@ async function runOne(item) {
       id: item.id, category: item.category, prompt: item.prompt, appName: null,
       staticPassed: false, checksPassed: 0, checksTotal: 0,
       runtimePassed: false, runtimeErrors: [], passed: false,
-      failures: [error.message], fixAttempts, apiCalls,
+      failures: [error.message], mode, repairReport: null, functional: null,
+      fixAttempts, apiCalls,
       durationMs: Date.now() - startedAt,
     }
   }
 }
 
-const outFileEarly = `eval-results-${fixerEnabled ? 'on' : 'off'}.json`
+const outFileEarly = pilot ? `eval-pilot-${mode}-${fixerEnabled ? 'on' : 'off'}.json` : `eval-results-${mode}-${fixerEnabled ? 'on' : 'off'}.json`
 // Resume: if a previous run of the same mode exists, skip finished prompts
 let results = []
 if (args.resume && existsSync(outFileEarly)) {
@@ -100,7 +153,8 @@ for (const [index, item] of pending.entries()) {
 
 const avg = (key) => Number((results.reduce((a, r) => a + r[key], 0) / results.length).toFixed(2))
 const summary = {
-  model: MODEL, fixerEnabled, runAt: new Date().toISOString(),
+  model: MODEL, mode, fixerEnabled, promptDataset: 'server/eval/prompts.json',
+  tokenUsage: null, runAt: new Date().toISOString(),
   totalPrompts: results.length,
   passed: results.filter((r) => r.passed).length,
   staticPassed: results.filter((r) => r.staticPassed).length,
@@ -110,20 +164,7 @@ const summary = {
   results,
 }
 
-const outFile = `eval-results-${fixerEnabled ? 'on' : 'off'}.json`
+const outFile = outFileEarly
 writeFileSync(outFile, JSON.stringify(summary, null, 2))
 console.log(`\nDone: ${summary.passed}/${summary.totalPrompts} passed. Saved to ${outFile}`)
 
-// Markdown comparison table when both runs exist
-const rows = []
-for (const mode of ['off', 'on']) {
-  const file = `eval-results-${mode}.json`
-  if (!existsSync(file)) continue
-  const data = JSON.parse(readFileSync(file, 'utf8'))
-  rows.push(`| Fixer ${mode.toUpperCase()} | ${data.passed}/${data.totalPrompts} | ${data.staticPassed}/${data.totalPrompts} | ${data.runtimePassed}/${data.totalPrompts} | ${data.averageApiCalls} | ${data.averageDurationSeconds}s |`)
-}
-if (rows.length) {
-  const md = `# DevMind eval results\n\nModel: ${MODEL}\n\n| Mode | Overall pass | Static pass | Runtime pass | Avg AI calls | Avg latency |\n|---|---|---|---|---|---|\n${rows.join('\n')}\n`
-  writeFileSync('eval-results.md', md)
-  console.log('\n' + md)
-}

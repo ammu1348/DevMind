@@ -57,7 +57,7 @@ export function createApp(deps = {}) {
       `${process.env.SUPABASE_URL}/rest/v1/project_versions?project_id=eq.${projectId}&select=*&order=version_number.desc&limit=1`,
       { headers: { apikey: process.env.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` } }
     )
-    if (!res.ok) throw new Error('Could not load version history')
+    if (!res.ok) { console.error('project_versions fetch failed', res.status, await res.text()); throw new Error('Could not load version history') }
     return (await res.json())[0] || null
   })
   const fetchVersion = deps.fetchVersion ?? (async (req, projectId, versionNumber) => {
@@ -76,7 +76,7 @@ export function createApp(deps = {}) {
         `${process.env.SUPABASE_URL}/rest/v1/project_versions?project_id=eq.${version.project_id}&select=version_number&order=version_number.desc&limit=1`,
         { headers: { apikey: process.env.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` } }
       )
-      if (!listRes.ok) throw new Error('Could not load version history')
+      if (!listRes.ok) { console.error('project_versions list failed', listRes.status, await listRes.text()); throw new Error('Could not load version history') }
       const rows = await listRes.json()
       const currentLatest = rows[0]?.version_number || 0
       if (expectedBaseVersion !== undefined && currentLatest !== expectedBaseVersion) {

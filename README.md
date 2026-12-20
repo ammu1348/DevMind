@@ -15,15 +15,15 @@ LLMs generate code that often looks plausible but fails to run: unbalanced tags,
 
 ## Screenshots
 
-| Login | Workspace |
+| Login | Home |
 |---|---|
 | ![Login](docs/screenshots/login.png) | ![Workspace](docs/screenshots/workspace.png) |
 
-| Agents | Preview |
+| Builder | History (dark) |
 |---|---|
 | ![Agents](docs/screenshots/agents.png) | ![Preview](docs/screenshots/preview.png) |
 
-| Code | Tests |
+| Analytics | Version history |
 |---|---|
 | ![Code](docs/screenshots/code.png) | ![Tests](docs/screenshots/tests.png) |
 
@@ -50,14 +50,14 @@ flowchart LR
     T -->|all pass| V[Sandboxed iframe preview]
     T -->|fail and FIXER_ENABLED| F[Fixer Agent<br/>max 2 attempts]
     F --> R{Re-test and compare<br/>with previous version}
-    R -->|better or equal| T
+    R -->|improved without regression| T
     R -->|regression| B[Roll back to best version]
     B --> V
     V --> S[(Supabase PostgreSQL<br/>projects, project_versions,<br/>generation_metrics, RLS)]
     A -. SSE events .-> UI[Browser: live agent timeline]
 ```
 
-All agents are roles of **one underlying Gemini model**, with different system prompts and output schemas. They are not independently trained models.
+Planner, Coder and Fixer are roles of **one underlying Gemini model**, with different system prompts and output schemas. They are not independently trained models. The Tester is deterministic code with no AI call.
 
 ### Agent responsibilities
 
@@ -208,4 +208,4 @@ These make real Gemini API calls and may incur cost.
 
 ## License
 
-Add a license of your choice before sharing the repository publicly.
+MIT — see [LICENSE](LICENSE).

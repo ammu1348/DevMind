@@ -1,5 +1,6 @@
 import 'dotenv/config'
 import { pathToFileURL } from 'node:url'
+import { randomUUID } from 'node:crypto'
 import express from 'express'
 import cors from 'cors'
 import { GoogleGenAI } from '@google/genai'
@@ -27,6 +28,19 @@ export function createApp(deps = {}) {
   const fixerFn = deps.runFixer ?? runFixer
   const auth = deps.requireAuth ?? requireAuth
   const fixerEnabled = deps.fixerEnabled ?? FIXER_ENABLED
+  const insertMetrics = deps.insertMetrics ?? (async (req, metrics) => {
+    const token = (req.headers.authorization || '').slice(7)
+    await fetch(`${process.env.SUPABASE_URL}/rest/v1/generation_metrics`, {
+      method: 'POST',
+      headers: {
+        apikey: process.env.SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(metrics),
+    }).catch(() => {})
+  })
+  const inFlight = new Set()
   const fetchProject = deps.fetchProject ?? (async (req, projectId) => {
     const token = (req.headers.authorization || '').slice(7)
     const res = await fetch(
@@ -125,6 +139,11 @@ export function createApp(deps = {}) {
   })
 
   app.post('/api/generate', auth, generateRateLimit, async (req, res) => {
+    if (inFlight.has(req.user.id)) {
+      return res.status(409).json({ ok: false, error: 'A generation is already running.' })
+    }
+    inFlight.add(req.user.id)
+    res.on('finish', () => inFlight.delete(req.user.id))
     const parsed = RequirementSchema.safeParse(req.body)
     if (!parsed.success) {
       return res.status(400).json({ ok: false, error: 'Requirement must be at least 5 characters.' })
@@ -177,6 +196,143 @@ export function createApp(deps = {}) {
       })
     } catch (error) {
       res.status(error.status || 500).json({ ok: false, error: error.message, agents, apiCalls })
+    }
+  })
+
+  // Real-time SSE generation. Events reflect actual backend execution.
+  app.post('/api/generate/stream', auth, generateRateLimit, async (req, res) => {
+    const parsed = RequirementSchema.safeParse(req.body)
+    if (!parsed.success) {
+      return res.status(400).json({ ok: false, error: 'Requirement must be at least 5 characters.' })
+    }
+    if (inFlight.has(req.user.id)) {
+      return res.status(409).json({ ok: false, error: 'A generation is already running.' })
+    }
+    inFlight.add(req.user.id)
+    const requestId = randomUUID()
+    const startedAt = Date.now()
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+    })
+    let closed = false
+    res.on('close', () => { closed = true })
+    const heartbeat = setInterval(() => {
+      if (!closed) res.write(': heartbeat\n\n')
+    }, 15000)
+    const send = (type, data = {}) => {
+      if (!closed) res.write(`event: ${type}\ndata: ${JSON.stringify({ requestId, ...data })}\n\n`)
+    }
+    const requirement = parsed.data.requirement
+    const agents = []
+    const usages = []
+    let apiCalls = 0
+    let fixAttempts = 0
+    // NOTE: Promise.race timeout does not cancel the underlying Gemini
+    // request; in-flight tracking stays until it settles to prevent overlap.
+    const withTimeout = (promise, ms = 180000) => {
+      let timer
+      return Promise.race([
+        promise,
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Generation timed out')), ms)
+        }),
+      ]).finally(() => clearTimeout(timer))
+    }
+    try {
+      send('generation-started')
+      send('planner-started')
+      const planner = await withTimeout(plannerFn(ai, MODEL, requirement))
+      apiCalls += 1
+      if (planner.usage) usages.push(planner.usage)
+      agents.push({ agent: planner.agent, status: planner.status, durationMs: planner.durationMs })
+      send('planner-completed', { durationMs: planner.durationMs })
+      send('coder-started')
+      const coder = await withTimeout(coderFn(ai, MODEL, requirement, planner.plan))
+      apiCalls += 1
+      if (coder.usage) usages.push(coder.usage)
+      agents.push({ agent: coder.agent, status: coder.status, durationMs: coder.durationMs })
+      send('coder-completed', { durationMs: coder.durationMs })
+      send('tester-started')
+      const repair = await runRepairCycle({
+        initialFiles: coder.files,
+        initialNotes: coder.notes,
+        requirement,
+        testDefinitions: planner.plan.functionalTests || [],
+        testFn: async (candidate) => staticResults(planner.plan, candidate),
+        enabled: fixerEnabled,
+        maxAttempts: MAX_FIX_ATTEMPTS,
+        fixerFn: async ({ files: snapshotFiles, failures, attempt }) => {
+          fixAttempts = attempt
+          send('fixer-started', { attempt })
+          const fixer = await withTimeout(fixerFn(ai, MODEL, requirement, planner.plan, snapshotFiles, failures))
+          if (fixer.usage) usages.push(fixer.usage)
+          apiCalls += 1
+          agents.push({ agent: fixer.agent, status: fixer.status, durationMs: fixer.durationMs, attempt })
+          send('fixer-completed', { attempt, durationMs: fixer.durationMs })
+          return { files: fixer.files, notes: fixer.notes }
+        },
+      })
+      const tester = runTester(planner.plan, repair.files)
+      agents.push({ agent: tester.agent, status: tester.status, durationMs: tester.durationMs })
+      send('tester-completed', { passed: tester.passed })
+      if (fixAttempts === 0) send('fixer-skipped')
+      for (const a of repair.report.attempts) {
+        send(a.status === 'accepted' ? 'repair-accepted' : 'repair-rejected', { attempt: a.attempt })
+        if (a.status === 'rejected') send('rollback-performed', { attempt: a.attempt })
+      }
+      const metrics = {
+        user_id: req.user.id, request_id: requestId, kind: 'generate',
+        outcome: 'completed', total_latency_ms: Date.now() - startedAt,
+        ai_calls: apiCalls, fixer_attempts: fixAttempts,
+        repairs_accepted: repair.report.attempts.filter((a) => a.status === 'accepted').length,
+        repairs_rejected: repair.report.attempts.filter((a) => a.status === 'rejected').length,
+        rollbacks: repair.report.attempts.filter((a) => a.status === 'rejected').length,
+        static_passed: tester.passed,
+        runtime_verification: 'offline', functional_verification: 'offline',
+        token_usage: (() => {
+          if (!usages.length) return null
+          return {
+            promptTokens: usages.reduce((n, u) => n + (u.promptTokens || 0), 0),
+            outputTokens: usages.reduce((n, u) => n + (u.outputTokens || 0), 0),
+            totalTokens: usages.reduce((n, u) => n + (u.totalTokens || 0), 0),
+          }
+        })(),
+        agent_durations: agents.reduce((acc, a) => {
+          acc[a.agent] = (acc[a.agent] || 0) + (a.durationMs || 0)
+          return acc
+        }, {}),
+      }
+      await insertMetrics(req, metrics)
+      send('generation-completed', {
+        result: {
+          ok: true, requirement, plan: planner.plan, files: repair.files,
+          notes: repair.notes,
+          testReport: { passed: tester.passed, checks: tester.checks, failures: tester.failures },
+          fixAttempts, repairReport: repair.report, agents, apiCalls,
+          verification: 'static only in production; runtime/functional offline',
+        },
+      })
+    } catch (error) {
+      await insertMetrics(req, {
+        user_id: req.user.id, request_id: requestId, kind: 'generate',
+        outcome: 'failed', total_latency_ms: Date.now() - startedAt,
+        ai_calls: apiCalls, fixer_attempts: fixAttempts,
+        repairs_accepted: 0, repairs_rejected: 0, rollbacks: 0,
+        static_passed: null,
+        runtime_verification: 'offline', functional_verification: 'offline',
+        token_usage: null,
+        agent_durations: agents.reduce((acc, a) => {
+          acc[a.agent] = (acc[a.agent] || 0) + (a.durationMs || 0)
+          return acc
+        }, {}),
+      }).catch(() => {})
+      send('generation-failed', { error: error.message })
+    } finally {
+      clearInterval(heartbeat)
+      inFlight.delete(req.user.id)
+      if (!closed) res.end()
     }
   })
 

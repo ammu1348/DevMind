@@ -32,6 +32,7 @@ function App() {
   const [currentProjectId, setCurrentProjectId] = useState(null)
   const [followUp, setFollowUp] = useState('')
   const [versions, setVersions] = useState([])
+  const [liveAgents, setLiveAgents] = useState({})
   const [savedMessage, setSavedMessage] = useState('')
 
   useEffect(() => {
@@ -114,6 +115,7 @@ function App() {
     setCurrentProjectId(project.id)
     setVersions([])
     setFollowUp('')
+    setLiveAgents({})
     const { data: latestRows } = await supabase
       .from('project_versions')
       .select('*')
@@ -275,7 +277,8 @@ function App() {
       const { data: sessionData } = await supabase.auth.getSession()
       const accessToken = sessionData.session?.access_token
       if (!accessToken) throw new Error('Please login first.')
-      const res = await fetch(`${apiBase}/api/generate`, {
+      setLiveAgents({})
+      const res = await fetch(`${apiBase}/api/generate/stream`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -283,10 +286,39 @@ function App() {
         },
         body: JSON.stringify({ requirement }),
       })
-      const data = await res.json()
-      if (!data.ok) throw new Error(data.error || 'Generation failed')
-      setResult(data)
-      setActiveFile(data.files[0]?.name || 'index.html')
+      if (!res.ok || !res.body) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error || 'Generation failed')
+      }
+      const reader = res.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+      let finalResult = null
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        const chunks = buffer.split('\n\n')
+        buffer = chunks.pop()
+        for (const chunk of chunks) {
+          const eventLine = chunk.split('\n').find((l) => l.startsWith('event: '))
+          const dataLine = chunk.split('\n').find((l) => l.startsWith('data: '))
+          if (!eventLine || !dataLine) continue
+          const type = eventLine.slice(7)
+          const data = JSON.parse(dataLine.slice(6))
+          const agentName = { planner: 'Planner', coder: 'Coder', tester: 'Tester', fixer: 'Fixer' }[type.split('-')[0]]
+          if (agentName) {
+            const status = type.endsWith('started') ? 'running'
+              : type.endsWith('skipped') ? 'skipped' : 'completed'
+            setLiveAgents((prev) => ({ ...prev, [agentName]: { agent: agentName, status, durationMs: data.durationMs } }))
+          }
+          if (type === 'generation-completed') finalResult = data.result
+          if (type === 'generation-failed') throw new Error(data.error || 'Generation failed')
+        }
+      }
+      if (!finalResult) throw new Error('Generation ended without a result. It was not restarted automatically.')
+      setResult(finalResult)
+      setActiveFile(finalResult.files[0]?.name || 'index.html')
       setTab('preview')
     } catch (err) {
       setError(err.message)
@@ -296,12 +328,12 @@ function App() {
   }
 
   const agentStatus = useMemo(() => {
-    const map = {}
+    const map = { ...liveAgents }
     if (result) {
       for (const a of result.agents) map[a.agent] = a
     }
     return map
-  }, [result])
+  }, [result, liveAgents])
 
 
   const analytics = useMemo(() => {
@@ -410,14 +442,14 @@ function App() {
           <div className="agents">
             {AGENT_ORDER.map((name) => {
               const a = agentStatus[name]
-              const state = a ? a.status : busy ? 'running' : 'skipped'
+              const state = a ? a.status : 'waiting'
               return (
                 <div key={name} className={`agent ${state}`}>
                   <span className="dot" />
                   <div>
                     <div className="agent-name">{name}</div>
                     <div className="muted small-text">
-                      {a ? `${a.status} · ${(a.durationMs / 1000).toFixed(1)}s` : state}
+                      {a ? (Number.isFinite(a.durationMs) ? `${a.status} · ${(a.durationMs / 1000).toFixed(1)}s` : a.status) : state}
                     </div>
                   </div>
                 </div>

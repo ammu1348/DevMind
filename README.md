@@ -17,15 +17,15 @@ LLMs generate code that often looks plausible but fails to run: unbalanced tags,
 
 | Login | Home |
 |---|---|
-| ![Login](docs/screenshots/v2-login.png) | ![Workspace](docs/screenshots/v2-workspace.png) |
+| ![Login](docs/screenshots/v2-login.png) | ![Home](docs/screenshots/v2-workspace.png) |
 
 | Builder | History (dark) |
 |---|---|
-| ![Agents](docs/screenshots/v2-agents.png) | ![Preview](docs/screenshots/v2-preview.png) |
+| ![Builder](docs/screenshots/v2-agents.png) | ![Version History (Dark Mode)](docs/screenshots/v2-preview.png) |
 
 | Analytics | Version history |
 |---|---|
-| ![Code](docs/screenshots/v2-code.png) | ![Tests](docs/screenshots/v2-tests.png) |
+| ![Analytics](docs/screenshots/v2-code.png) | ![Version History](docs/screenshots/v2-tests.png) |
 
 ## Tech stack
 
@@ -169,6 +169,7 @@ npm run dev
 ```
 VITE_SUPABASE_URL=<your project url>
 VITE_SUPABASE_ANON_KEY=<your anon key>
+VITE_API_URL=http://localhost:5000   # optional; this is the default
 ```
 
 Never commit `.env` files or API keys.
@@ -194,7 +195,7 @@ These make real Gemini API calls and may incur cost.
 - The historical benchmark is a single run per configuration on one small model, and its runtime check only looked for load-time errors within 1 second.
 - The V2 evidence is a five-prompt pilot. The full V2 benchmark is not done.
 - Ambiguous prompts (for example "Build a dashboard") pass if the app loads cleanly; whether it matches the user's intent is judged manually.
-- All agents are roles of one model, so they can share the same blind spots.
+- Planner, Coder and Fixer use the same underlying Gemini model and may share blind spots. The Tester is deterministic.
 - Follow-up editing is not streamed; generation streaming is live.
 - Token usage is stored only when the model returns it; otherwise it is `null`. No cost figures are estimated.
 

@@ -38,6 +38,7 @@ function App() {
   const [previewMode, setPreviewMode] = useState('desktop')
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [projectSearch, setProjectSearch] = useState('')
+  const [view, setView] = useState('home')
   const [theme, setTheme] = useState(() => localStorage.getItem('devmind-theme') || 'light')
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)')
@@ -157,7 +158,7 @@ function App() {
         versionNumber: latest.version_number,
       })
       setActiveFile(latest.files[0]?.name || 'index.html')
-      setTab('preview')
+      setTab('preview'); setView('builder')
       setSavedMessage(`Version ${latest.version_number}`)
       return
     }
@@ -171,7 +172,7 @@ function App() {
       fixAttempts: project.fix_attempts,
     })
     setActiveFile(project.files[0]?.name || 'index.html')
-    setTab('preview')
+    setTab('preview'); setView('builder')
     setSavedMessage('')
   }
 
@@ -449,9 +450,15 @@ function App() {
         </div>
         {sidebarOpen && (
           <>
-            <button className="primary" onClick={() => { setResult(null); setCurrentProjectId(null); setVersions([]) }}>
-              New project
+            <button className="primary" onClick={() => { setResult(null); setCurrentProjectId(null); setVersions([]); setView('home') }}>
+              + New project
             </button>
+            <nav className="sidebar-nav" aria-label="Workspace">
+              <button className={`nav-item ${view === 'home' ? 'active' : ''}`} onClick={() => setView('home')}>Home</button>
+              <button className={`nav-item ${view === 'builder' ? 'active' : ''}`} onClick={() => setView('builder')}>Builder</button>
+              <button className={`nav-item ${view === 'analytics' ? 'active' : ''}`} onClick={() => setView('analytics')}>Analytics</button>
+            </nav>
+            <span className="muted small-text">Recent projects</span>
             <input
               placeholder="Search projects"
               value={projectSearch}
@@ -474,7 +481,7 @@ function App() {
           </>
         )}
       </aside>
-      <div className="shell">
+      <div className={`shell view-${view}`}>
       <header className="topbar">
         <div>
           <strong>DevMind</strong>
@@ -491,6 +498,7 @@ function App() {
         </div>
       </header>
 
+      {view === 'home' && (
       <section className="panel">
         <label className="label" htmlFor="req">What do you want to build?</label>
         <textarea
@@ -500,14 +508,19 @@ function App() {
           value={requirement}
           onChange={(e) => setRequirement(e.target.value)}
         />
-        <button className="primary" disabled={busy || requirement.trim().length < 5} onClick={generate}>
+        <button className="primary" disabled={busy || requirement.trim().length < 5} onClick={() => { setView('builder'); generate() }}>
           {busy ? 'Agents are working…' : 'Generate app'}
         </button>
+        <div className="row tight starter-row">
+          <button className="ghost small" onClick={() => setRequirement('Build a task manager with add, complete and delete')}>Build a task manager</button>
+          <button className="ghost small" onClick={() => setRequirement('Build a notes app with create, edit and delete')}>Build a notes app</button>
+        </div>
         {busy && <p className="msg">Planner, Coder and Tester are running. This usually takes 10–20 seconds.</p>}
         {error && <p className="error">{error}</p>}
       </section>
+      )}
 
-      {(busy || result) && (
+      {view === 'builder' && (busy || result) && (
         <section className="panel">
           <h2>Agents</h2>
           <div className="agents">
@@ -537,7 +550,14 @@ function App() {
       )}
 
 
-      {analytics && (
+      {view === 'builder' && error && <section className="panel"><p className="error">{error}</p></section>}
+      {view === 'builder' && !busy && !result && !error && (
+        <section className="panel"><h2>Builder</h2><p className="msg">No app yet. Go to Home, write a prompt and generate, or open a saved project.</p></section>
+      )}
+      {view === 'analytics' && !analytics && (
+        <section className="panel"><h2>Analytics</h2><p className="msg">No saved projects yet. Save a generated app and its numbers will appear here.</p></section>
+      )}
+      {view === 'analytics' && analytics && (
         <section className="panel">
           <h2>Your numbers</h2>
           <div className="stats">
@@ -578,7 +598,7 @@ function App() {
         </section>
       )}
 
-      {projects.length > 0 && (
+      {view === 'home' && projects.length > 0 && (
         <section className="panel">
           <h2>Saved projects</h2>
           <ul className="projects">
@@ -599,7 +619,7 @@ function App() {
         </section>
       )}
 
-      {result && (
+      {view === 'builder' && result && (
         <section className="panel">
           <div className="row spread">
             <h2>{result.plan.appName}</h2>

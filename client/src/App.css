@@ -268,3 +268,23 @@ select {
   background: var(--surface); color: var(--text);
 }
 .shell { max-width: none; width: 100%; }
+
+.sidebar-nav { display: flex; flex-direction: column; gap: 4px; }
+.nav-item { padding: 8px 10px; border-radius: 8px; color: #D4D4D8; font-size: 14px; }
+.nav-item.active { background: #27272A; color: #FFFFFF; }
+.starter-row { margin-top: 12px; }
+.topbar { border-radius: 0; }
+.panel { border-radius: 12px; }
+.agent { border-radius: 10px; }
+
+button.nav-item { background: transparent; border: none; text-align: left; width: 100%; }
+button.nav-item:hover { background: #27272A; color: #FFFFFF; }
+
+/* Two-column Builder: prompt/agents left, preview right */
+.shell.view-builder { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.shell.view-builder .topbar { grid-column: 1 / -1; }
+.shell.view-builder .panel:last-child { grid-column: 2; grid-row: 2 / span 3; }
+@media (max-width: 950px) {
+  .shell.view-builder { grid-template-columns: 1fr; }
+  .shell.view-builder .panel:last-child { grid-column: auto; grid-row: auto; }
+}

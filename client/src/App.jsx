@@ -38,6 +38,18 @@ function App() {
   const [previewMode, setPreviewMode] = useState('desktop')
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [projectSearch, setProjectSearch] = useState('')
+  const [theme, setTheme] = useState(() => localStorage.getItem('devmind-theme') || 'light')
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const apply = () => {
+      const resolved = theme === 'system' ? (media.matches ? 'dark' : 'light') : theme
+      document.documentElement.dataset.theme = resolved
+    }
+    apply()
+    localStorage.setItem('devmind-theme', theme)
+    media.addEventListener('change', apply)
+    return () => media.removeEventListener('change', apply)
+  }, [theme])
   const [savedMessage, setSavedMessage] = useState('')
 
   useEffect(() => {
@@ -469,6 +481,11 @@ function App() {
           <span className="muted"> multi-agent workspace</span>
         </div>
         <div className="row tight">
+          <select aria-label="Workspace theme" value={theme} onChange={(e) => setTheme(e.target.value)}>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+            <option value="system">System</option>
+          </select>
           <span className="muted">{user.email}</span>
           <button className="ghost small" onClick={signOut}>Sign out</button>
         </div>
@@ -649,6 +666,7 @@ function App() {
                 height="520px"
                 language={currentFile?.name.endsWith('.css') ? 'css' : currentFile?.name.endsWith('.js') ? 'javascript' : 'html'}
                 value={currentFile?.content || ''}
+                theme={document.documentElement.dataset.theme === 'dark' ? 'vs-dark' : 'light'}
                 options={{ readOnly: true, minimap: { enabled: false }, fontFamily: 'JetBrains Mono', fontSize: 13 }}
               />
             </>

@@ -243,3 +243,28 @@ button.primary { width: 100%; margin-top: 12px; padding: 12px; }
   .workspace > section { max-height: none; }
 }
 .layout.collapsed .sidebar { padding: 18px 8px; align-items: center; }
+
+/* Dark theme tokens (reference design) */
+[data-theme="dark"] {
+  --bg: #101012;
+  --surface: #18181B;
+  --text: #F4F4F5;
+  --muted: #A1A1AA;
+  --border: #303035;
+  --primary: #F4F4F5;
+  --success: #72D39B;
+}
+[data-theme="dark"] body { background: var(--bg); color: var(--text); }
+[data-theme="dark"] button { color: #18181B; }
+[data-theme="dark"] button.ghost { background: #242428; color: var(--text); border-color: #3D3D42; }
+[data-theme="dark"] textarea, [data-theme="dark"] input, [data-theme="dark"] select {
+  background: #202024; color: var(--text); border-color: #38383E;
+}
+[data-theme="dark"] .code { background: #222226; color: #D4D4D8; }
+[data-theme="dark"] .bar-fill { background: #F4F4F5; }
+select {
+  font: inherit; font-size: 13px; padding: 7px 9px;
+  border: 1px solid var(--border); border-radius: 7px;
+  background: var(--surface); color: var(--text);
+}
+.shell { max-width: none; width: 100%; }

@@ -6,6 +6,7 @@ Your job: fix the validation failures in a generated web application without bre
 
 Rules:
 - Fix only the listed failures. Keep every working feature.
+- Each failure has an id, expected and actual behaviour. Target that exact problem; do not regenerate unrelated parts.
 - Return the complete set of files, normally index.html, style.css and script.js.
 - Plain HTML, CSS and JavaScript only. No frameworks, no external scripts or fonts.
 - Escape user input before inserting it into the DOM. Never use eval.
@@ -25,7 +26,7 @@ export async function runFixer(ai, model, requirement, plan, files, failures) {
   const response = await generateWithRetry(ai, model, [
       `Requirement: ${requirement}`,
       `\nApproved plan:\n${JSON.stringify(plan, null, 2)}`,
-      `\nValidation failures to fix:\n${failures.map((f) => `- ${f}`).join('\n')}`,
+      `\nValidation failures to fix:\n${failures.map((f) => typeof f === 'string' ? `- ${f}` : `- [${f.id}] (${f.type}) requirement: ${f.requirement} | expected: ${f.expected} | actual: ${f.actual}`).join('\n')}`,
       `\nCurrent files:\n${JSON.stringify(files, null, 2)}`,
     ].join('\n'), {
       systemInstruction: SYSTEM_PROMPT,

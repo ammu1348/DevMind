@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from './lib/supabase'
 import './App.css'
+import Editor from '@monaco-editor/react'
+import JSZip from 'jszip'
 
 const AGENT_ORDER = ['Planner', 'Coder', 'Tester', 'Fixer']
 
@@ -33,6 +35,9 @@ function App() {
   const [followUp, setFollowUp] = useState('')
   const [versions, setVersions] = useState([])
   const [liveAgents, setLiveAgents] = useState({})
+  const [previewMode, setPreviewMode] = useState('desktop')
+  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [projectSearch, setProjectSearch] = useState('')
   const [savedMessage, setSavedMessage] = useState('')
 
   useEffect(() => {
@@ -92,7 +97,7 @@ function App() {
 
   async function saveProject() {
     if (!result || !user) return
-    const { error } = await supabase.from('projects').insert({
+    const { data: inserted, error } = await supabase.from('projects').insert({
       user_id: user.id,
       requirement: result.requirement,
       app_name: result.plan.appName,
@@ -102,11 +107,12 @@ function App() {
       agents: result.agents,
       api_calls: result.apiCalls,
       fix_attempts: result.fixAttempts || 0,
-    })
+    }).select('id').single()
     if (error) {
       setSavedMessage(error.message)
     } else {
       setSavedMessage('Project saved.')
+      if (inserted?.id) setCurrentProjectId(inserted.id)
       loadProjects()
     }
   }
@@ -155,6 +161,19 @@ function App() {
     setActiveFile(project.files[0]?.name || 'index.html')
     setTab('preview')
     setSavedMessage('')
+  }
+
+  async function downloadProjectZip() {
+    if (!result) return
+    const zip = new JSZip()
+    for (const f of result.files) zip.file(f.name, f.content)
+    const blob = await zip.generateAsync({ type: 'blob' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${result.plan.appName.replace(/\s+/g, '-').toLowerCase()}.zip`
+    a.click()
+    URL.revokeObjectURL(url)
   }
 
   async function editProject() {
@@ -408,7 +427,42 @@ function App() {
   }
 
   return (
-    <div className="shell">
+    <div className={`layout ${sidebarOpen ? '' : 'collapsed'}`}>
+      <aside className="sidebar">
+        <div className="sidebar-brand">
+          <strong>DevMind</strong>
+          <button className="ghost small" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Toggle sidebar">
+            {sidebarOpen ? '‹' : '›'}
+          </button>
+        </div>
+        {sidebarOpen && (
+          <>
+            <button className="primary" onClick={() => { setResult(null); setCurrentProjectId(null); setVersions([]) }}>
+              New project
+            </button>
+            <input
+              placeholder="Search projects"
+              value={projectSearch}
+              onChange={(e) => setProjectSearch(e.target.value)}
+              aria-label="Search projects"
+            />
+            <nav className="sidebar-projects" aria-label="Saved projects">
+              {projects
+                .filter((p) => p.app_name.toLowerCase().includes(projectSearch.toLowerCase()))
+                .map((p) => (
+                  <button key={p.id} className="ghost small" disabled={busy} onClick={() => openProject(p)}>
+                    {p.app_name}
+                  </button>
+                ))}
+            </nav>
+            <div className="sidebar-user">
+              <span className="muted small-text">{user.email}</span>
+              <button className="ghost small" onClick={signOut}>Sign out</button>
+            </div>
+          </>
+        )}
+      </aside>
+      <div className="shell">
       <header className="topbar">
         <div>
           <strong>DevMind</strong>
@@ -555,12 +609,22 @@ function App() {
           </div>
 
           {tab === 'preview' && (
-            <iframe
-              className="preview"
+            <>
+              <div className="row tight" role="group" aria-label="Preview size">
+                {['desktop', 'tablet', 'mobile'].map((m) => (
+                  <button key={m} className={previewMode === m ? 'small' : 'ghost small'} onClick={() => setPreviewMode(m)}>
+                    {m}
+                  </button>
+                ))}
+                <button className="ghost small" onClick={downloadProjectZip}>Download ZIP</button>
+              </div>
+              <iframe
+                className={`preview preview-${previewMode}`}
               title="Generated app preview"
               sandbox="allow-scripts"
-              srcDoc={previewHtml}
-            />
+                srcDoc={previewHtml}
+              />
+            </>
           )}
 
           {tab === 'code' && (
@@ -581,7 +645,12 @@ function App() {
                   </button>
                 )}
               </div>
-              <pre className="code">{currentFile?.content}</pre>
+              <Editor
+                height="520px"
+                language={currentFile?.name.endsWith('.css') ? 'css' : currentFile?.name.endsWith('.js') ? 'javascript' : 'html'}
+                value={currentFile?.content || ''}
+                options={{ readOnly: true, minimap: { enabled: false }, fontFamily: 'JetBrains Mono', fontSize: 13 }}
+              />
             </>
           )}
 
@@ -603,22 +672,38 @@ function App() {
                   <span>Version {v.version_number}: {v.prompt}</span>
                   <span className="muted small-text">{new Date(v.created_at).toLocaleString()}</span>
                   <button className="ghost small" onClick={() => restoreVersion(v)}>Restore</button>
+                  {versions[versions.indexOf(v) + 1] && (
+                    <span className="muted small-text">
+                      files changed vs previous: {v.files.filter((f, i) => f.content !== versions[versions.indexOf(v) + 1].files[i]?.content).length}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
           )}
 
           {tab === 'tests' && (
-            <ul className="checks">
+            <>
+              <p className="msg">Production verification: static checks only. Runtime and functional testing run offline.</p>
+              {result.repairReport && (
+                <p className="msg">
+                  Repair attempts: {result.repairReport.attempts?.length || 0}
+                  {' · '}accepted: {result.repairReport.attempts?.filter((a) => a.status === 'accepted').length || 0}
+                  {' · '}rolled back: {result.repairReport.attempts?.filter((a) => a.status === 'rejected').length || 0}
+                </p>
+              )}
+              <ul className="checks">
               {result.testReport.checks.map((c) => (
                 <li key={c.name} className={c.passed ? 'pass' : 'fail'}>
                   {c.passed ? '✓' : '✗'} {c.name}{c.detail ? ` — ${c.detail}` : ''}
                 </li>
               ))}
-            </ul>
+              </ul>
+            </>
           )}
         </section>
       )}
+      </div>
     </div>
   )
 }

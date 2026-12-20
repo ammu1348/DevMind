@@ -7,7 +7,8 @@ import JSZip from 'jszip'
 const AGENT_ORDER = ['Planner', 'Coder', 'Tester', 'Fixer']
 
 function buildPreview(files) {
-  const byName = Object.fromEntries(files.map((f) => [f.name, f.content]))
+  const safeFiles = Array.isArray(files) ? files : []
+  const byName = Object.fromEntries(safeFiles.map((f) => [f.name, f.content || '']))
   let html = byName['index.html'] || ''
   const css = byName['style.css'] || ''
   const js = byName['script.js'] || ''
@@ -15,6 +16,29 @@ function buildPreview(files) {
   html = html.replace(/<link[^>]*style\.css[^>]*>/i, `<style>${css}</style>`)
   html = html.replace(/<script[^>]*script\.js[^>]*><\/script>/i, `<script>${js}<\/script>`)
   return html
+}
+
+function normalizeResult(raw, fallbackName = 'Saved project') {
+  const plan = raw?.plan || {}
+  return {
+    ...raw,
+    requirement: raw?.requirement || '',
+    plan: {
+      appName: plan.appName || fallbackName,
+      summary: plan.summary || '',
+      features: Array.isArray(plan.features) ? plan.features : [],
+      acceptanceCriteria: Array.isArray(plan.acceptanceCriteria) ? plan.acceptanceCriteria : [],
+    },
+    files: Array.isArray(raw?.files) ? raw.files : [],
+    testReport: {
+      passed: Boolean(raw?.testReport?.passed),
+      checks: Array.isArray(raw?.testReport?.checks) ? raw.testReport.checks : [],
+      failures: Array.isArray(raw?.testReport?.failures) ? raw.testReport.failures : [],
+    },
+    agents: Array.isArray(raw?.agents) ? raw.agents : [],
+    apiCalls: raw?.apiCalls || 0,
+    fixAttempts: raw?.fixAttempts || 0,
+  }
 }
 
 function App() {
@@ -135,45 +159,63 @@ function App() {
     setVersions([])
     setFollowUp('')
     setLiveAgents({})
-    const { data: latestRows } = await supabase
-      .from('project_versions')
-      .select('*')
-      .eq('project_id', project.id)
-      .order('version_number', { ascending: false })
-      .limit(1)
-    const latest = latestRows?.[0]
-    if (latest) {
-      setResult({
-        requirement: latest.requirements || project.requirement,
-        plan: latest.plan,
-        files: latest.files,
-        testReport: {
-          passed: (latest.test_results || []).length > 0 && (latest.test_results || []).every((c) => c.passed),
-          checks: latest.test_results || [],
-          failures: [],
-        },
+    setError('')
+    setTab('preview')
+    setView('builder')
+    try {
+      const { data: latestRows } = await supabase
+        .from('project_versions')
+        .select('*')
+        .eq('project_id', project.id)
+        .order('version_number', { ascending: false })
+        .limit(1)
+      const latest = latestRows?.[0]
+      if (latest) {
+        const normalized = normalizeResult({
+          requirement: latest.requirements || project.requirement,
+          plan: latest.plan || project.plan,
+          files: latest.files,
+          testReport: {
+            passed: (latest.test_results || []).length > 0 && (latest.test_results || []).every((c) => c.passed),
+            checks: latest.test_results || [],
+            failures: [],
+          },
+          agents: project.agents,
+          apiCalls: project.api_calls,
+          fixAttempts: project.fix_attempts,
+          versionNumber: latest.version_number,
+        }, project.app_name)
+        setResult(normalized)
+        setActiveFile(normalized.files[0]?.name || 'index.html')
+        setSavedMessage(`Version ${latest.version_number}`)
+        return
+      }
+      const normalized = normalizeResult({
+        requirement: project.requirement,
+        plan: project.plan,
+        files: project.files,
+        testReport: project.test_report,
         agents: project.agents,
         apiCalls: project.api_calls,
         fixAttempts: project.fix_attempts,
-        versionNumber: latest.version_number,
-      })
-      setActiveFile(latest.files[0]?.name || 'index.html')
-      setTab('preview'); setView('builder')
-      setSavedMessage(`Version ${latest.version_number}`)
-      return
+      }, project.app_name)
+      setResult(normalized)
+      setActiveFile(normalized.files[0]?.name || 'index.html')
+      setSavedMessage('')
+    } catch (err) {
+      const normalized = normalizeResult({
+        requirement: project.requirement,
+        plan: project.plan,
+        files: project.files,
+        testReport: project.test_report,
+        agents: project.agents,
+        apiCalls: project.api_calls,
+        fixAttempts: project.fix_attempts,
+      }, project.app_name)
+      setResult(normalized)
+      setActiveFile(normalized.files[0]?.name || 'index.html')
+      setError(err.message || 'Version history could not be loaded. The saved project is open.')
     }
-    setResult({
-      requirement: project.requirement,
-      plan: project.plan,
-      files: project.files,
-      testReport: project.test_report,
-      agents: project.agents,
-      apiCalls: project.api_calls,
-      fixAttempts: project.fix_attempts,
-    })
-    setActiveFile(project.files[0]?.name || 'index.html')
-    setTab('preview'); setView('builder')
-    setSavedMessage('')
   }
 
   async function downloadProjectZip() {
@@ -222,7 +264,7 @@ function App() {
         }
         throw new Error(data.error || 'Edit failed')
       }
-      setResult({ ...data, versionNumber: data.version?.version_number })
+      setResult(normalizeResult({ ...data, versionNumber: data.version?.version_number }))
       setFollowUp('')
       setSavedMessage(`Saved as version ${data.version?.version_number ?? ''}.`)
       loadVersions()
@@ -349,7 +391,7 @@ function App() {
         }
       }
       if (!finalResult) throw new Error('Generation ended without a result. It was not restarted automatically.')
-      setResult(finalResult)
+      setResult(normalizeResult(finalResult))
       setActiveFile(finalResult.files[0]?.name || 'index.html')
       setTab('preview')
     } catch (err) {
@@ -405,22 +447,39 @@ function App() {
 
   if (!user) {
     return (
-      <main className="page">
-        <section className="card">
-          <p className="eyebrow">Think. Plan. Build. Test. Evolve.</p>
-          <h1>DevMind</h1>
-          <p className="sub">Multi-agent AI software development workspace</p>
-          <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          <div className="row">
-            <button onClick={signIn}>Sign in</button>
-            <button className="ghost" onClick={signUp}>Create account</button>
+      <main className="auth-page">
+        <section className="auth-left">
+          <div className="auth-brand"><span className="auth-mark">D</span><strong>DevMind <span>V2</span></strong></div>
+          <h1>Build apps with<br />an AI team.</h1>
+          <ol className="auth-steps">
+            <li>Plan</li>
+            <li>Code</li>
+            <li>Test</li>
+            <li>Repair</li>
+          </ol>
+        </section>
+        <section className="auth-right">
+          <div className="auth-theme">
+            <select aria-label="Workspace theme" value={theme} onChange={(e) => setTheme(e.target.value)}>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+              <option value="system">System</option>
+            </select>
           </div>
-          <button className="google-btn" onClick={signInWithGoogle}>
-            Continue with Google
-          </button>
-          <button className="ghost" onClick={forgotPassword}>Forgot password?</button>
-          {message && <p className="msg">{message}</p>}
+          <div className="auth-form">
+            <h2>Welcome back</h2>
+            <p className="sub">Sign in to DevMind V2</p>
+            <label className="label" htmlFor="auth-email">Email</label>
+            <input id="auth-email" type="email" placeholder="Enter your email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <label className="label" htmlFor="auth-password">Password</label>
+            <input id="auth-password" type="password" placeholder="Enter your password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <button className="ghost small auth-forgot" onClick={forgotPassword}>Forgot password?</button>
+            <button className="primary auth-submit" onClick={signIn}>Sign in</button>
+            <p className="auth-or">Or</p>
+            <button className="google-btn" onClick={signInWithGoogle}>Continue with Google</button>
+            <p className="msg">Don't have an account? <button className="ghost small" onClick={signUp}>Create account</button></p>
+            {message && <p className="msg">{message}</p>}
+          </div>
         </section>
       </main>
     )
@@ -443,7 +502,7 @@ function App() {
     <div className={`layout ${sidebarOpen ? '' : 'collapsed'}`}>
       <aside className="sidebar">
         <div className="sidebar-brand">
-          <strong>DevMind</strong>
+          <strong>DevMind V2</strong>
           <button className="ghost small" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Toggle sidebar">
             {sidebarOpen ? '‹' : '›'}
           </button>
@@ -484,7 +543,7 @@ function App() {
       <div className={`shell view-${view}`}>
       <header className="topbar">
         <div>
-          <strong>DevMind</strong>
+          <strong>DevMind V2</strong>
           <span className="muted"> multi-agent workspace</span>
         </div>
         <div className="row tight">
@@ -500,29 +559,47 @@ function App() {
 
       {view === 'home' && (
       <section className="panel">
-        <label className="label" htmlFor="req">What do you want to build?</label>
+        <h1 className="home-title">What do you want to build?</h1>
+        <p className="home-sub">Describe a small web app and let multiple AI agents plan, build, and deliver it for you.</p>
         <textarea
           id="req"
           rows={3}
-          placeholder="Build a responsive expense tracker with categories and local storage"
+          placeholder="Describe the app you want to build..." maxLength={2000}
           value={requirement}
           onChange={(e) => setRequirement(e.target.value)}
         />
+        <span className="muted small-text">{requirement.length} / 2,000</span>
         <button className="primary" disabled={busy || requirement.trim().length < 5} onClick={() => { setView('builder'); generate() }}>
-          {busy ? 'Agents are working…' : 'Generate app'}
+          {busy ? 'Agents are working…' : 'Generate app →'}
         </button>
         <div className="row tight starter-row">
-          <button className="ghost small" onClick={() => setRequirement('Build a task manager with add, complete and delete')}>Build a task manager</button>
-          <button className="ghost small" onClick={() => setRequirement('Build a notes app with create, edit and delete')}>Build a notes app</button>
+          <button className="ghost small" onClick={() => setRequirement('Build a task manager with add, complete and delete')}>A simple task manager with add, complete, and delete.</button>
+          <button className="ghost small" onClick={() => setRequirement('Build a notes app with create, edit and delete')}>A clean notes app with create, edit, and delete notes.</button>
         </div>
         {busy && <p className="msg">Planner, Coder and Tester are running. This usually takes 10–20 seconds.</p>}
         {error && <p className="error">{error}</p>}
       </section>
       )}
 
-      {view === 'builder' && (busy || result) && (
-        <section className="panel">
-          <h2>Agents</h2>
+      {view === 'builder' && (busy || result || error) && (
+        <section className="panel builder-left">
+          <h2>Prompt</h2>
+          <p className="msg">{result?.requirement || requirement || 'No prompt yet.'}</p>
+          {result && currentProjectId && (
+            <div className="row tight">
+              <input
+                value={followUp}
+                onChange={(e) => setFollowUp(e.target.value)}
+                placeholder="Follow-up change, e.g. add dark mode"
+                maxLength={2000}
+              />
+              <button className="small" onClick={editProject} disabled={busy}>
+                {busy ? 'Editing...' : 'Edit application'}
+              </button>
+            </div>
+          )}
+          {error && <p className="error" role="alert">{error}</p>}
+          <h2>Build with AI Agents</h2><p className="muted">Multi-agent app builder for small single-page HTML/CSS/JS apps.</p><h3>Agent activity</h3>
           <div className="agents">
             {AGENT_ORDER.map((name) => {
               const a = agentStatus[name]
@@ -550,32 +627,34 @@ function App() {
       )}
 
 
-      {view === 'builder' && error && <section className="panel"><p className="error">{error}</p></section>}
       {view === 'builder' && !busy && !result && !error && (
-        <section className="panel"><h2>Builder</h2><p className="msg">No app yet. Go to Home, write a prompt and generate, or open a saved project.</p></section>
+        <section className="panel builder-left"><h2>Builder</h2><p className="msg">No app yet. Go to Home, write a prompt and generate, or open a saved project.</p></section>
+      )}
+      {view === 'builder' && !result && (
+        <section className="panel builder-right"><h2>Preview</h2><p className="msg">{busy ? 'Agents are working. Your app preview will appear here.' : 'No preview yet. Generate an app or open a saved project.'}</p></section>
       )}
       {view === 'analytics' && !analytics && (
         <section className="panel"><h2>Analytics</h2><p className="msg">No saved projects yet. Save a generated app and its numbers will appear here.</p></section>
       )}
       {view === 'analytics' && analytics && (
         <section className="panel">
-          <h2>Your numbers</h2>
+          <h1 className="analytics-title">Project analytics</h1><p className="muted">Saved projects only</p>
           <div className="stats">
             <div className="stat">
               <div className="stat-value">{analytics.total}</div>
-              <div className="muted small-text">projects saved</div>
+              <div className="muted small-text">Saved projects</div>
             </div>
             <div className="stat">
               <div className="stat-value">{analytics.passRate}%</div>
-              <div className="muted small-text">tests passed</div>
+              <div className="muted small-text">Static pass rate</div>
             </div>
             <div className="stat">
               <div className="stat-value">{analytics.averageCalls}</div>
-              <div className="muted small-text">AI calls per app</div>
+              <div className="muted small-text">Reported AI calls (avg)</div>
             </div>
             <div className="stat">
               <div className="stat-value">{analytics.totalFixes}</div>
-              <div className="muted small-text">fix attempts</div>
+              <div className="muted small-text">Repair attempts</div>
             </div>
           </div>
 
@@ -594,13 +673,16 @@ function App() {
               </div>
             ))}
           </div>
-          <p className="msg">Counted from your saved projects only.</p>
+          <p className="msg">Runtime and functional evaluation is offline.</p>
         </section>
       )}
 
+      {view === 'home' && projects.length === 0 && (
+        <section className="panel"><h2>Recent projects</h2><p className="msg">No saved projects yet. Generate an app above and save it.</p></section>
+      )}
       {view === 'home' && projects.length > 0 && (
         <section className="panel">
-          <h2>Saved projects</h2>
+          <h2>Recent projects</h2>
           <ul className="projects">
             {projects.map((project) => (
               <li key={project.id}>
@@ -620,7 +702,7 @@ function App() {
       )}
 
       {view === 'builder' && result && (
-        <section className="panel">
+        <section className="panel builder-right">
           <div className="row spread">
             <h2>{result.plan.appName}</h2>
             <div className="row tight">
@@ -633,18 +715,6 @@ function App() {
             </div>
           </div>
           {savedMessage && <p className="msg">{savedMessage}</p>}
-          <div className="row tight">
-            <input
-              value={followUp}
-              onChange={(e) => setFollowUp(e.target.value)}
-              placeholder="Follow-up change, e.g. add dark mode"
-              maxLength={2000}
-            />
-            <button className="small" onClick={editProject} disabled={busy}>
-              {busy ? 'Editing...' : 'Edit application'}
-            </button>
-          </div>
-
           {tab === 'preview' && (
             <>
               <div className="row tight" role="group" aria-label="Preview size">

@@ -21,6 +21,7 @@ Rules:
 - Implement every feature in the plan. No placeholder buttons, no TODO comments.
 - Clean, modern design. Responsive on mobile and desktop.
 - Escape user input before inserting it into the DOM. Never use eval.
+- The plan may contain functionalTests with selectors like #addBtn and #result. Use exactly those element ids so tests can find them.
 - Reply with JSON only, matching this shape:
 {
   "files": [

@@ -17,15 +17,15 @@ LLMs generate code that often looks plausible but fails to run: unbalanced tags,
 
 | Login | Home |
 |---|---|
-| ![Login](docs/screenshots/login.png) | ![Workspace](docs/screenshots/workspace.png) |
+| ![Login](docs/screenshots/v2-login.png) | ![Workspace](docs/screenshots/v2-workspace.png) |
 
 | Builder | History (dark) |
 |---|---|
-| ![Agents](docs/screenshots/agents.png) | ![Preview](docs/screenshots/preview.png) |
+| ![Agents](docs/screenshots/v2-agents.png) | ![Preview](docs/screenshots/v2-preview.png) |
 
 | Analytics | Version history |
 |---|---|
-| ![Code](docs/screenshots/code.png) | ![Tests](docs/screenshots/tests.png) |
+| ![Code](docs/screenshots/v2-code.png) | ![Tests](docs/screenshots/v2-tests.png) |
 
 ## Tech stack
 

@@ -12,7 +12,7 @@ const goodFiles = [
   { name: 'style.css', content: 'body{margin:0}' },
   { name: 'script.js', content: 'document.getElementById("count").textContent="1"' },
 ]
-const projectId = '11111111-1111-1111-1111-111111111111'
+const projectId = '11111111-1111-4111-8111-111111111111'
 
 function makeApp(overrides = {}) {
   return createApp({

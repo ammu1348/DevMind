@@ -1,3 +1,5 @@
+import * as acorn from 'acorn'
+
 // Tester Agent: deterministic static checks. No AI call, so results are
 // honest and repeatable. It does NOT run the generated code.
 export function runTester(plan, files) {
@@ -86,13 +88,8 @@ export function runTester(plan, files) {
   const networkFound = networkPatterns.some((pattern) => pattern.test(js) || pattern.test(html) || pattern.test(css))
   check('No external network calls', !networkFound, networkFound ? 'fetch/XHR/WebSocket/external URL found' : '')
 
-  // 11. No calls to undefined functions (bare calls only, not obj.method())
-  const declared = new Set()
-  for (const m of js.matchAll(/function\s+([A-Za-z_$][\w$]*)/g)) declared.add(m[1])
-  for (const m of js.matchAll(/(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/g)) declared.add(m[1])
-  for (const m of js.matchAll(/([A-Za-z_$][\w$]*)\s*:\s*(?:async\s*)?\([^)]*\)\s*=>/g)) declared.add(m[1])
-  for (const m of js.matchAll(/class\s+([A-Za-z_$][\w$]*)/g)) declared.add(m[1])
-  for (const m of js.matchAll(/(?:^|[\s{;])(?:async\s+|get\s+|set\s+|static\s+)*([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*\{/gm)) declared.add(m[1])
+  // 11. No calls to undefined functions — AST based, so comments and
+  // strings are never mistaken for executable calls.
   const builtins = new Set([
     'if', 'for', 'while', 'switch', 'catch', 'return', 'typeof', 'new',
     'parseInt', 'parseFloat', 'isNaN', 'isFinite', 'Number', 'String',
@@ -106,10 +103,29 @@ export function runTester(plan, files) {
     'Blob', 'FileReader', 'Image', 'Audio', 'Option', 'Event', 'CustomEvent',
     'localStorage', 'sessionStorage', 'console',
   ])
+  const declared = new Set()
   const called = new Set()
-  // Skip constructors (new X()) and method definitions inside classes/objects
-  const jsNoConstructors = js.replace(/\bnew\s+[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?\s*\(/g, 'new (')
-  for (const m of jsNoConstructors.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(/g)) called.add(m[1])
+  try {
+    const ast = acorn.parse(js, { ecmaVersion: 'latest', sourceType: 'script' })
+    const walk = (node) => {
+      if (!node || typeof node !== 'object') return
+      if (node.type === 'FunctionDeclaration' && node.id) declared.add(node.id.name)
+      if (node.type === 'ClassDeclaration' && node.id) declared.add(node.id.name)
+      if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier') declared.add(node.id.name)
+      if (node.type === 'ImportSpecifier' || node.type === 'ImportDefaultSpecifier') declared.add(node.local.name)
+      if (Array.isArray(node.params)) {
+        for (const param of node.params) if (param.type === 'Identifier') declared.add(param.name)
+      }
+      if (node.type === 'CallExpression' && node.callee?.type === 'Identifier') called.add(node.callee.name)
+      for (const value of Object.values(node)) {
+        if (Array.isArray(value)) value.forEach(walk)
+        else if (value && typeof value === 'object' && value.type) walk(value)
+      }
+    }
+    walk(ast)
+  } catch {
+    // Syntax check above already reports invalid JavaScript.
+  }
   const undefinedCalls = [...called].filter((name) => !declared.has(name) && !builtins.has(name))
   check('No calls to undefined functions', undefinedCalls.length === 0,
     undefinedCalls.length ? `undefined: ${undefinedCalls.join(', ')}` : `${called.size} calls checked`)

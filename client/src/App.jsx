@@ -60,7 +60,7 @@ function App() {
   const [versions, setVersions] = useState([])
   const [liveAgents, setLiveAgents] = useState({})
   const [previewMode, setPreviewMode] = useState('desktop')
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > 768)
   const [projectSearch, setProjectSearch] = useState('')
   const [view, setView] = useState('home')
   const [theme, setTheme] = useState(() => localStorage.getItem('devmind-theme') || 'light')

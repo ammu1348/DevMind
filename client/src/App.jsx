@@ -29,6 +29,9 @@ function App() {
   const [activeFile, setActiveFile] = useState('index.html')
   const [tab, setTab] = useState('preview')
   const [projects, setProjects] = useState([])
+  const [currentProjectId, setCurrentProjectId] = useState(null)
+  const [followUp, setFollowUp] = useState('')
+  const [versions, setVersions] = useState([])
   const [savedMessage, setSavedMessage] = useState('')
 
   useEffect(() => {
@@ -69,6 +72,9 @@ function App() {
     await supabase.auth.signOut()
     setResult(null)
     setProjects([])
+    setCurrentProjectId(null)
+    setVersions([])
+    setFollowUp('')
   }
 
   async function loadProjects() {
@@ -104,7 +110,37 @@ function App() {
     }
   }
 
-  function openProject(project) {
+  async function openProject(project) {
+    setCurrentProjectId(project.id)
+    setVersions([])
+    setFollowUp('')
+    const { data: latestRows } = await supabase
+      .from('project_versions')
+      .select('*')
+      .eq('project_id', project.id)
+      .order('version_number', { ascending: false })
+      .limit(1)
+    const latest = latestRows?.[0]
+    if (latest) {
+      setResult({
+        requirement: latest.requirements || project.requirement,
+        plan: latest.plan,
+        files: latest.files,
+        testReport: {
+          passed: (latest.test_results || []).length > 0 && (latest.test_results || []).every((c) => c.passed),
+          checks: latest.test_results || [],
+          failures: [],
+        },
+        agents: project.agents,
+        apiCalls: project.api_calls,
+        fixAttempts: project.fix_attempts,
+        versionNumber: latest.version_number,
+      })
+      setActiveFile(latest.files[0]?.name || 'index.html')
+      setTab('preview')
+      setSavedMessage(`Version ${latest.version_number}`)
+      return
+    }
     setResult({
       requirement: project.requirement,
       plan: project.plan,
@@ -117,6 +153,89 @@ function App() {
     setActiveFile(project.files[0]?.name || 'index.html')
     setTab('preview')
     setSavedMessage('')
+  }
+
+  async function editProject() {
+    if (!currentProjectId || !followUp.trim()) {
+      setSavedMessage('Open a saved project first, then write the change.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+      const { data: sessionData } = await supabase.auth.getSession()
+      const accessToken = sessionData.session?.access_token
+      if (!accessToken) throw new Error('Please login first.')
+      const res = await fetch(`${apiBase}/api/edit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ projectId: currentProjectId, prompt: followUp, baseVersionNumber: result?.versionNumber ?? versions[0]?.version_number ?? 0 }),
+      })
+      const data = await res.json()
+      if (!data.ok) {
+        // A rejected first edit may have created the initial snapshot;
+        // refresh version info so the next edit uses the right base.
+        await loadVersions(currentProjectId)
+        const { data: latestRows } = await supabase
+          .from('project_versions')
+          .select('version_number')
+          .eq('project_id', currentProjectId)
+          .order('version_number', { ascending: false })
+          .limit(1)
+        if (latestRows?.[0]) {
+          setResult((r) => (r ? { ...r, versionNumber: latestRows[0].version_number } : r))
+        }
+        throw new Error(data.error || 'Edit failed')
+      }
+      setResult({ ...data, versionNumber: data.version?.version_number })
+      setFollowUp('')
+      setSavedMessage(`Saved as version ${data.version?.version_number ?? ''}.`)
+      loadVersions()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function loadVersions(projectId = currentProjectId) {
+    if (!projectId) return
+    const { data } = await supabase
+      .from('project_versions')
+      .select('id, version_number, prompt, files, plan, created_at')
+      .eq('project_id', projectId)
+      .order('version_number', { ascending: false })
+    setVersions(data || [])
+  }
+
+  async function restoreVersion(version) {
+    if (!window.confirm(`Restore version ${version.version_number}? This creates a new version.`)) return
+    try {
+      const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+      const { data: sessionData } = await supabase.auth.getSession()
+      const accessToken = sessionData.session?.access_token
+      if (!accessToken) throw new Error('Please login first.')
+      const res = await fetch(`${apiBase}/api/restore`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ projectId: currentProjectId, versionNumber: version.version_number }),
+      })
+      const data = await res.json()
+      if (!data.ok) throw new Error(data.error || 'Restore failed')
+      setResult((r) => ({
+        ...r,
+        requirement: data.requirement,
+        plan: data.plan,
+        files: data.files,
+        testReport: data.testReport,
+        versionNumber: data.version.version_number,
+      }))
+      setSavedMessage(`Restored as version ${data.version.version_number}.`)
+      loadVersions()
+    } catch (err) {
+      setError(err.message)
+    }
   }
 
   async function deleteProject(id) {
@@ -145,6 +264,9 @@ function App() {
   }
 
   async function generate() {
+    setCurrentProjectId(null)
+    setVersions([])
+    setFollowUp('')
     setBusy(true)
     setError('')
     setResult(null)
@@ -383,10 +505,22 @@ function App() {
               <button className={tab === 'code' ? 'small' : 'ghost small'} onClick={() => setTab('code')}>Code</button>
               <button className={tab === 'plan' ? 'small' : 'ghost small'} onClick={() => setTab('plan')}>Plan</button>
               <button className={tab === 'tests' ? 'small' : 'ghost small'} onClick={() => setTab('tests')}>Tests</button>
+              <button className={tab === 'history' ? 'small' : 'ghost small'} onClick={() => { setTab('history'); loadVersions() }}>History</button>
               <button className="small" onClick={saveProject}>Save project</button>
             </div>
           </div>
           {savedMessage && <p className="msg">{savedMessage}</p>}
+          <div className="row tight">
+            <input
+              value={followUp}
+              onChange={(e) => setFollowUp(e.target.value)}
+              placeholder="Follow-up change, e.g. add dark mode"
+              maxLength={2000}
+            />
+            <button className="small" onClick={editProject} disabled={busy}>
+              {busy ? 'Editing...' : 'Edit application'}
+            </button>
+          </div>
 
           {tab === 'preview' && (
             <iframe
@@ -427,6 +561,19 @@ function App() {
               <h3>Acceptance criteria</h3>
               <ul>{result.plan.acceptanceCriteria.map((c) => <li key={c}>{c}</li>)}</ul>
             </div>
+          )}
+
+          {tab === 'history' && (
+            <ul className="projects">
+              {versions.length === 0 && <li className="muted">No versions yet. Edit a saved project to create one.</li>}
+              {versions.map((v) => (
+                <li key={v.id}>
+                  <span>Version {v.version_number}: {v.prompt}</span>
+                  <span className="muted small-text">{new Date(v.created_at).toLocaleString()}</span>
+                  <button className="ghost small" onClick={() => restoreVersion(v)}>Restore</button>
+                </li>
+              ))}
+            </ul>
           )}
 
           {tab === 'tests' && (

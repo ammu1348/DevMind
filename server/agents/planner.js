@@ -8,7 +8,7 @@ export const PlanSchema = z.object({
   features: z.array(z.string()).min(1),
   files: z.array(z.string()).min(1),
   acceptanceCriteria: z.array(z.string()).min(1),
-  functionalTests: z.array(FunctionalTestSchema).max(8).default([]),
+  functionalTests: z.array(z.unknown()).max(8).default([]),
 })
 
 const SYSTEM_PROMPT = `You are the Planner Agent inside DevMind, a multi-agent software development workspace.
@@ -24,6 +24,12 @@ Rules:
   Use simple id selectors like #addBtn, #taskInput, #result.
   The Coder must use exactly those ids. Anything else: pattern unsupported.
   resultSelector points at the element that shows the result, expectedText is its exact text after the action.
+  Complete examples, every field shown is required for that pattern:
+  click-state: {"id":"ft-1","requirement":"count increases","pattern":"click-state","clickSelector":"#incBtn","resultSelector":"#count","expectedText":"1"}
+  form-validation: {"id":"ft-2","requirement":"invalid email rejected","pattern":"form-validation","inputSelector":"#email","inputValue":"bad","clickSelector":"#submitBtn","resultSelector":"#msg","expectedText":"Invalid email"}
+  list-add-remove: {"id":"ft-3","requirement":"add then remove task","pattern":"list-add-remove","inputSelector":"#taskInput","inputValue":"Buy milk","clickSelector":"#addBtn","removeSelector":".delete-btn","resultSelector":"#taskList li","expectedText":"Buy milk"}
+  calculation: {"id":"ft-4","requirement":"adds numbers","pattern":"calculation","inputSelector":"#a","inputValue":"2","secondInputSelector":"#b","secondInputValue":"3","clickSelector":"#calcBtn","resultSelector":"#result","expectedText":"5"}
+  unsupported: {"id":"ft-5","requirement":"drag and drop","pattern":"unsupported","expectedText":"n/a"}
 - Reply with JSON only, matching this shape:
 {
   "appName": "string",
@@ -50,7 +56,51 @@ export async function runPlanner(ai, model, requirement) {
     throw new Error('Planner returned invalid JSON')
   }
 
-  const plan = PlanSchema.parse(raw)
+  let plan
+  try {
+    plan = PlanSchema.parse(raw)
+  } catch {
+    throw new Error('Planner returned an incomplete plan. Please try again.')
+  }
+
+  const validated = []
+  const invalid = []
+  for (const t of plan.functionalTests) {
+    const parsed = FunctionalTestSchema.safeParse(t)
+    if (parsed.success) validated.push(parsed.data)
+    else invalid.push({ test: t, errors: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`) })
+  }
+
+  if (invalid.length) {
+    // One bounded corrective attempt with the validation errors.
+    try {
+      const fixResponse = await generateWithRetry(
+        ai, model,
+        `Fix these functional test definitions. Return JSON array only, complete fields per pattern. Errors: ${JSON.stringify(invalid)}`,
+        { systemInstruction: SYSTEM_PROMPT, responseMimeType: 'application/json', temperature: 0.2 }
+      )
+      const fixed = JSON.parse(fixResponse.text)
+      for (const t of Array.isArray(fixed) ? fixed : []) {
+        const parsed = FunctionalTestSchema.safeParse(t)
+        if (parsed.success) validated.push(parsed.data)
+      }
+    } catch {
+      // fall through to unsupported marking below
+    }
+    const covered = new Set(validated.map((t) => t.id))
+    for (const { test, errors } of invalid) {
+      if (!covered.has(test?.id)) {
+        validated.push({
+          id: test?.id || `ft-invalid-${validated.length + 1}`,
+          requirement: test?.requirement || 'Unnamed requirement',
+          pattern: 'unsupported',
+          expectedText: test?.expectedText || 'n/a',
+          reason: `Invalid test definition: ${errors.join('; ')}`,
+        })
+      }
+    }
+  }
+  plan.functionalTests = validated
 
   return {
     agent: 'Planner',
